@@ -19,11 +19,12 @@ namespace BreakoutOutlines.Drawer
             {
                 case BuildPhase.Idle:
                     float sincePass = Time.realtimeSinceStartup - _lastPassStartTime;
-                    if (sincePass >= PassIntervalSeconds ||
-                        (sincePass >= EarlyPassMinSeconds &&
-                         _cacheBuiltSincePass && _cacheQueue.Count == 0))
+                    if (sincePass >= PassIntervalSeconds || (sincePass >= EarlyPassMinSeconds && _cacheBuiltSincePass && _cacheQueue.Count == 0))
+                    {
                         BeginPass(gameWorld);
+                    }
                     break;
+                
                 case BuildPhase.Items: StepItemsPhase(); break;
                 case BuildPhase.Containers: StepContainersPhase(); break;
                 case BuildPhase.Bodies: StepBodiesPhase(); break;
@@ -39,8 +40,27 @@ namespace BreakoutOutlines.Drawer
             _cacheBuiltSincePass = false;
 
             _passPlayerPos = gameWorld.MainPlayer.Transform.position;
-            _passRange = Plugin.DetectionRange.Value;
+            
+            // Progression or na?
+            if (Plugin.OutlinesProgressiveMode.Value)
+            {
+                // baseline 1 meter start
+                _passRange = 1f;
+                
+                float perceptionSkill = gameWorld.MainPlayer.Skills.Perception.Level;
+
+                if (perceptionSkill > 5)
+                {
+                    _passRange = perceptionSkill * 0.5f;
+                }
+            }
+            else
+            {
+                _passRange = Plugin.DetectionRange.Value;
+            }
+            
             float prefilter = _passRange + 2f;
+            
             _passPrefilterSqr = prefilter * prefilter;
             _seenPlayers.RemoveWhere(_destroyedPlayer);
 

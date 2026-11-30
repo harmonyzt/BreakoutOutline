@@ -15,6 +15,7 @@ namespace BreakoutOutlines
 
         public static ConfigEntry<bool> Enabled;
         public static ConfigEntry<bool> GlobalOutlineToggle;
+        public static ConfigEntry<bool> OutlinesProgressiveMode;
         public static ConfigEntry<KeyboardShortcut> ToggleOutlineKey;
         public static ConfigEntry<bool> OutlineLooseItems;
         public static ConfigEntry<bool> OutlineContainers;
@@ -65,6 +66,8 @@ namespace BreakoutOutlines
 
             OutlineContainers = Config.Bind("1. General", "Outline Containers", true, "Highlight lootable containers (crates, bags, etc.)");
 
+            OutlinesProgressiveMode = Config.Bind("1. General", "Skill-Based Outlines", false, "Your radius for outlines will be tied to your Perception skill (with formula behind it).");
+            
             OutlineEmptyContainers = Config.Bind("1. General", "Outline Empty Containers", false, "Should we outline empty containers too?");
 
             HideSearchedContainers = Config.Bind("1. General", "Hide Searched Containers", true, "Stop outlining containers after they have been searched");

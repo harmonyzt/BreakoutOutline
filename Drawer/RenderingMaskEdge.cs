@@ -43,6 +43,7 @@ namespace BreakoutOutlines.Drawer
 
                 _visibleIdxScratch.Add(oi);
             }
+
             if (_visibleIdxScratch.Count == 0)
             {
                 InvalidateFrameCache();
@@ -50,12 +51,8 @@ namespace BreakoutOutlines.Drawer
             }
 
             // Allocate mask RT: RGB = colour, A = signed eye-depth
-            int w = cam.targetTexture != null
-                ? Mathf.Max(1, cam.targetTexture.width)
-                : Mathf.Max(1, cam.pixelWidth);
-            int h = cam.targetTexture != null
-                ? Mathf.Max(1, cam.targetTexture.height)
-                : Mathf.Max(1, cam.pixelHeight);
+            int w = cam.targetTexture != null ? Mathf.Max(1, cam.targetTexture.width) : Mathf.Max(1, cam.pixelWidth);
+            int h = cam.targetTexture != null ? Mathf.Max(1, cam.targetTexture.height) : Mathf.Max(1, cam.pixelHeight);
             _cmd.GetTemporaryRT(_maskRtId, w, h, 0, FilterMode.Point, RenderTextureFormat.ARGBHalf);
             _cmd.GetTemporaryRT(_fadeRtId, w, h, 0, FilterMode.Point, RenderTextureFormat.RGHalf);
             _cmd.SetRenderTarget(_maskRtId);

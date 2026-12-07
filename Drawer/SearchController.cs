@@ -1,5 +1,4 @@
 using System;
-using EFT;
 using EFT.Interactive;
 using EFT.InventoryLogic;
 
@@ -25,21 +24,34 @@ namespace BreakoutOutlines.Drawer
                 if (ReferenceEquals(_searchController, controller))
                     return;
 
-                if (_searchController != null)
-                    _searchController.OnItemSearched -= OnItemSearched;
+                UnhookSearchController();
 
                 _searchController = controller;
                 _searchController.OnItemSearched += OnItemSearched;
 
-                Plugin.LogSource?.LogInfo(
-                    $"[BreakoutOutline] Hooked OnItemSearched: " +
-                    $"{controller.GetType().FullName}");
+                Plugin.LogSource?.LogInfo($"[BreakoutOutline] Hooked OnItemSearched: " + $"{controller.GetType().FullName}");
             }
             catch (Exception ex)
             {
-                Plugin.LogSource?.LogError(
-                    $"[BreakoutOutline] Failed to hook SearchController: {ex}");
+                Plugin.LogSource?.LogError($"[BreakoutOutline] Failed to hook SearchController: {ex}");
             }
+        }
+
+        private void UnhookSearchController()
+        {
+            if (_searchController == null)
+                return;
+
+            try
+            {
+                _searchController.OnItemSearched -= OnItemSearched;
+            }
+            catch (Exception ex)
+            {
+                Plugin.LogSource?.LogError($"[BreakoutOutline] Failed to unhook SearchController: {ex}");
+            }
+
+            _searchController = null;
         }
 
         private void OnItemSearched(SearchableItem item)
@@ -49,10 +61,7 @@ namespace BreakoutOutlines.Drawer
 
             try
             {
-                Plugin.LogSource?.LogInfo(
-                    $"[BreakoutOutline] PLAYER SEARCHED: " +
-                    $"type={item.GetType().FullName}, " +
-                    $"id={item.Id}");
+                Plugin.LogSource?.LogInfo($"[BreakoutOutline] PLAYER SEARCHED: " + $"type={item.GetType().FullName}, " + $"id={item.Id}");
 
                 var gameWorld = _gameWorld;
 
@@ -79,8 +88,7 @@ namespace BreakoutOutlines.Drawer
                         if (Plugin.HideSearchedContainers.Value)
                         {
                             RemoveSearchedContainerDraw(instanceId);
-                            if (_drawerCabinets.TryGetValue(container, out var cabinet) && cabinet != null &&
-                                cabinet.Root != null && !TryGetNearestDrawer(cabinet, out _))
+                            if (_drawerCabinets.TryGetValue(container, out var cabinet) && cabinet != null && cabinet.Root != null && !TryGetNearestDrawer(cabinet, out _))
                             {
                                 RemoveSearchedContainerDraw(cabinet.Root.GetInstanceID());
                             }

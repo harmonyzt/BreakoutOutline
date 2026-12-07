@@ -17,10 +17,9 @@ namespace BreakoutOutlines.Drawer
 
         private bool CanHighlightContainer(LootableContainer container)
         {
-            return container.gameObject.activeInHierarchy &&
-                !_playerTransforms.Contains(container.transform.root) &&
-                (!Plugin.HideSearchedContainers.Value || !ContainerHasBeenSearched(container)) &&
-                (Plugin.OutlineEmptyContainers.Value || ContainerHasLoot(container));
+            return container.gameObject.activeInHierarchy && !_playerTransforms.Contains(container.transform.root)
+                                                          && (!Plugin.HideSearchedContainers.Value || !ContainerHasBeenSearched(container))
+                                                          && (Plugin.OutlineEmptyContainers.Value || ContainerHasLoot(container));
         }
 
         private bool TryGetNearestDrawer(FilingCabinet cabinet, out Vector3 nearest)
@@ -82,7 +81,11 @@ namespace BreakoutOutlines.Drawer
 
                     if ((cabinet == null || drawers.Length > cabinet.Drawers.Length) && HasCabinetHousing(parent, drawers))
                     {
-                        cabinet = new FilingCabinet { Root = parent.gameObject, Drawers = drawers };
+                        cabinet = new FilingCabinet
+                        {
+                            Root = parent.gameObject,
+                            Drawers = drawers
+                        };
                         if (drawers.Length > 1)
                         {
                             break;
@@ -93,8 +96,7 @@ namespace BreakoutOutlines.Drawer
 
             if (Plugin.DebugLogging.Value && item.TemplateId == DrawerTemplateId)
             {
-                string result = cabinet == null ? "using drawer mesh" :
-                    $"housing='{cabinet.Root.name}', drawers={cabinet.Drawers.Length}";
+                string result = cabinet == null ? "using drawer mesh" : $"housing='{cabinet.Root.name}', drawers={cabinet.Drawers.Length}";
                 Plugin.LogSource?.LogInfo($"[BreakoutOutline] Filing drawer '{drawer.name}': {result}");
             }
 

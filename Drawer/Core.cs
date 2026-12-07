@@ -34,11 +34,11 @@ namespace BreakoutOutlines.Drawer
 
         // Cached once per Update from CameraManager.Instance.Camera
         private Camera _mainCam;
-        
+
         // ----
         // World
         // ----
-        
+
         private LootableContainer[] _containerCache = Array.Empty<LootableContainer>();
         private GameWorld _gameWorld;
 
@@ -55,12 +55,17 @@ namespace BreakoutOutlines.Drawer
         private const float MainEquipRefreshSeconds = 2f;
 
         // Per-container has-loot
-        private struct ContainerLoot { public bool Has; public float At; }
+        private struct ContainerLoot
+        {
+            public bool Has;
+            public float At;
+        }
+
         private static readonly HashSet<int> _searchedContainers = new();
         private static IPlayerSearchController _searchController;
         private readonly Dictionary<int, ContainerLoot> _containerLootCache = new Dictionary<int, ContainerLoot>();
         private const float ContainerLootTtlSeconds = 2f;
-        
+
         // Mesh and other data
         private readonly struct MeshEntry
         {
@@ -73,11 +78,37 @@ namespace BreakoutOutlines.Drawer
             public readonly Renderer Rend;
 
             public MeshEntry(Mesh m, Transform t, int l, Renderer r = null)
-            { Mesh = m; Tx = t; LocalOffset = Matrix4x4.identity; FixedMatrix = Matrix4x4.identity; Layer = l; Smr = null; Rend = r; }
+            {
+                Mesh = m;
+                Tx = t;
+                LocalOffset = Matrix4x4.identity;
+                FixedMatrix = Matrix4x4.identity;
+                Layer = l;
+                Smr = null;
+                Rend = r;
+            }
+
             public MeshEntry(Mesh m, Transform t, Matrix4x4 off, int l, Renderer r = null)
-            { Mesh = m; Tx = t; LocalOffset = off; FixedMatrix = Matrix4x4.identity; Layer = l; Smr = null; Rend = r; }
+            {
+                Mesh = m;
+                Tx = t;
+                LocalOffset = off;
+                FixedMatrix = Matrix4x4.identity;
+                Layer = l;
+                Smr = null;
+                Rend = r;
+            }
+
             public MeshEntry(SkinnedMeshRenderer s)
-            { Mesh = null; Tx = null; LocalOffset = Matrix4x4.identity; FixedMatrix = Matrix4x4.identity; Layer = 0; Smr = s; Rend = null; }
+            {
+                Mesh = null;
+                Tx = null;
+                LocalOffset = Matrix4x4.identity;
+                FixedMatrix = Matrix4x4.identity;
+                Layer = 0;
+                Smr = s;
+                Rend = null;
+            }
         }
 
         private sealed class RendererData
@@ -89,8 +120,6 @@ namespace BreakoutOutlines.Drawer
             public EFT.InventoryLogic.Item LooseItem;
             public bool NativeQuestItem;
             public bool Wishlisted;
-            public bool QuestNeeded;
-            public float NextQuestCheck;
 
             public RendererData(MeshEntry[] entries, Bounds bounds, bool isBody = false, bool expandedToParent = false)
             {
@@ -123,7 +152,12 @@ namespace BreakoutOutlines.Drawer
         private const float ItemFailRetrySeconds = 5f;
 
         // Per-corpse equipped-item-ID cache
-        private struct CorpseEquip { public string[] Ids; public float BuiltAt; }
+        private struct CorpseEquip
+        {
+            public string[] Ids;
+            public float BuiltAt;
+        }
+
         private readonly Dictionary<int, CorpseEquip> _corpseEquipCache = new Dictionary<int, CorpseEquip>();
         private const float CorpseEquipRefreshSeconds = 5f;
         private readonly List<string> _equipScratch = new List<string>();
@@ -146,6 +180,7 @@ namespace BreakoutOutlines.Drawer
             public bool IsBody;
             public Bounds Bounds;
             public float Fade;
+
             public DrawObject(int sourceId, MeshEntry[] e, bool c, Bounds b, float fade, bool body = false)
             {
                 SourceId = sourceId;
@@ -176,7 +211,15 @@ namespace BreakoutOutlines.Drawer
         private MaterialPropertyBlock _mpb;
 
         // Amortized draw-list builder state
-        private enum BuildPhase { Idle, Items, Containers, Bodies, Finalize }
+        private enum BuildPhase
+        {
+            Idle,
+            Items,
+            Containers,
+            Bodies,
+            Finalize
+        }
+
         private BuildPhase _buildPhase = BuildPhase.Idle;
         private int _buildCursor;
         private float _lastPassStartTime = -999f;
@@ -228,7 +271,7 @@ namespace BreakoutOutlines.Drawer
         // Nearest-N cap sort
         private Vector3 _drawSortOrigin;
         private Comparison<DrawObject> _drawSortCmp;
-        
+
         // DEPTH BIAS
         private const float ItemDepthBias = 0.05f;
         private const float EdgeItemDepthBias = 0.1f;
@@ -247,15 +290,12 @@ namespace BreakoutOutlines.Drawer
         private static readonly int PROP_OutlineAlpha = Shader.PropertyToID("_OutlineAlpha");
         private static readonly int PROP_HighlightOpacity = Shader.PropertyToID("_HighlightOpacity");
         private static readonly int PROP_MaskFadeOnly = Shader.PropertyToID("_MaskFadeOnly");
-        
+
         private void Awake()
         {
             _gameWorld = GetComponent<GameWorld>();
-            _drawSortCmp = (a, b) =>
-                (a.Bounds.center - _drawSortOrigin).sqrMagnitude
-                .CompareTo((b.Bounds.center - _drawSortOrigin).sqrMagnitude);
+            _drawSortCmp = (a, b) => (a.Bounds.center - _drawSortOrigin).sqrMagnitude.CompareTo((b.Bounds.center - _drawSortOrigin).sqrMagnitude);
 
-            _questLookup = QuestCheckmarks.TryConnect();
             InitializeShaderPipeline();
         }
 
@@ -278,6 +318,7 @@ namespace BreakoutOutlines.Drawer
                     DetachCommandBuffer();
                     _cmd?.Clear();
                 }
+
                 return;
             }
 
@@ -286,10 +327,8 @@ namespace BreakoutOutlines.Drawer
                 _cacheCoroutine = StartCoroutine(CacheBuilderLoop());
 
             _mainCam = ResolveFpsCamera();
-            _limitOpacityForNightVision = Plugin.LimitNightVisionOpacity.Value
-                && Plugin.IsNightVisionActive(gameWorld.MainPlayer);
+            _limitOpacityForNightVision = Plugin.LimitNightVisionOpacity.Value && Plugin.IsNightVisionActive(gameWorld.MainPlayer);
 
-            RefreshQuestHighlight();
             EnsureCommandBufferAttached();
 
             if (_useMaskEdge || _useThreePass)
@@ -332,6 +371,7 @@ namespace BreakoutOutlines.Drawer
                 StopCoroutine(_cacheCoroutine);
                 _cacheCoroutine = null;
             }
+
             _cacheQueue.Clear();
             _pendingCacheIds.Clear();
         }
@@ -350,20 +390,29 @@ namespace BreakoutOutlines.Drawer
         private void OnDestroy()
         {
             _mainCam = null;
-            if (_cacheCoroutine != null) { StopCoroutine(_cacheCoroutine); _cacheCoroutine = null; }
+            if (_cacheCoroutine != null)
+            {
+                StopCoroutine(_cacheCoroutine);
+                _cacheCoroutine = null;
+            }
+
             _cacheQueue.Clear();
             _pendingCacheIds.Clear();
             _failRetryAt.Clear();
 
             DetachCommandBuffer();
-            if (_cmd != null) { _cmd.Release(); _cmd = null; }
+            if (_cmd != null)
+            {
+                _cmd.Release();
+                _cmd = null;
+            }
 
             _drawObjects.Clear();
             if (_searchController != null)
             {
-                _searchController.OnItemSearched -= OnItemSearched;
-                _searchController = null;
+                UnhookSearchController();
             }
+
             foreach (var kv in _rendererCache) ReleaseCorpseSmrs(kv.Value);
             _rendererCache.Clear();
             _activeThisTick.Clear();
@@ -379,13 +428,11 @@ namespace BreakoutOutlines.Drawer
             if (_maskMat != null) Destroy(_maskMat);
             if (_edgeMat != null) Destroy(_edgeMat);
         }
-        
+
         // Utility stuff
         private Color GetOutlineColor(bool isContainer)
         {
-            Color color = isContainer
-                ? Plugin.ContainerOutlineColor.Value
-                : Plugin.ItemOutlineColor.Value;
+            Color color = isContainer ? Plugin.ContainerOutlineColor.Value : Plugin.ItemOutlineColor.Value;
             if (_limitOpacityForNightVision && color.a > 0.5f)
                 color.a = 0.5f;
             return color;
@@ -398,11 +445,9 @@ namespace BreakoutOutlines.Drawer
             var cam = _attachedCam;
             int width = cam != null ? cam.pixelWidth : 0;
             int height = cam != null ? cam.pixelHeight : 0;
-            Plugin.LogSource?.LogInfo(
-                $"[BreakoutOutline][PERF][DRAW] pipeline={pipeline} " +
-                $"ms={(Time.realtimeSinceStartup - startedAt) * 1000f:F3} " +
-                $"objects={_drawObjects.Count} visible={_visibleIdxScratch.Count} " +
-                $"resolution={width}x{height} cacheQueue={_cacheQueue.Count}");
+            Plugin.LogSource?.LogInfo($"[BreakoutOutline][PERF][DRAW] pipeline={pipeline} " + $"ms={(Time.realtimeSinceStartup - startedAt) * 1000f:F3} "
+                                                                                            + $"objects={_drawObjects.Count} visible={_visibleIdxScratch.Count} "
+                                                                                            + $"resolution={width}x{height} cacheQueue={_cacheQueue.Count}");
         }
     }
 }

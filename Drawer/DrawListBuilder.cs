@@ -23,30 +23,39 @@ namespace BreakoutOutlines.Drawer
                     {
                         BeginPass(gameWorld);
                     }
+
                     break;
-                
-                case BuildPhase.Items: StepItemsPhase(); break;
-                case BuildPhase.Containers: StepContainersPhase(); break;
-                case BuildPhase.Bodies: StepBodiesPhase(); break;
-                case BuildPhase.Finalize: FinalizePass(); break;
+
+                case BuildPhase.Items:
+                    StepItemsPhase();
+                    break;
+                case BuildPhase.Containers:
+                    StepContainersPhase();
+                    break;
+                case BuildPhase.Bodies:
+                    StepBodiesPhase();
+                    break;
+                case BuildPhase.Finalize:
+                    FinalizePass();
+                    break;
             }
         }
 
         private void BeginPass(GameWorld gameWorld)
         {
             float passStart = Time.realtimeSinceStartup;
-            
+
             _lastPassStartTime = Time.realtimeSinceStartup;
             _cacheBuiltSincePass = false;
 
             _passPlayerPos = gameWorld.MainPlayer.Transform.position;
-            
+
             // Progression or na?
             if (Plugin.OutlinesProgressiveMode.Value)
             {
                 // baseline 1 meter start
                 _passRange = 1f;
-                
+
                 float perceptionSkill = gameWorld.MainPlayer.Skills.Perception.Level;
 
                 if (perceptionSkill > 5)
@@ -58,9 +67,9 @@ namespace BreakoutOutlines.Drawer
             {
                 _passRange = Plugin.DetectionRange.Value;
             }
-            
+
             float prefilter = _passRange + 2f;
-            
+
             _passPrefilterSqr = prefilter * prefilter;
             _seenPlayers.RemoveWhere(_destroyedPlayer);
 
@@ -79,6 +88,7 @@ namespace BreakoutOutlines.Drawer
                 _mainEquipIds = CollectEquippedIds(gameWorld.MainPlayer);
                 _mainEquipBuiltAt = Time.realtimeSinceStartup;
             }
+
             for (int mi = 0; mi < _mainEquipIds.Length; mi++)
                 _equippedItemIds.Add(_mainEquipIds[mi]);
 
@@ -110,8 +120,7 @@ namespace BreakoutOutlines.Drawer
 
                     int cid = dp.gameObject.GetInstanceID();
                     _activeThisTick.Add(cid);
-                    if (!_corpseEquipCache.TryGetValue(cid, out var ce) ||
-                        Time.realtimeSinceStartup - ce.BuiltAt >= CorpseEquipRefreshSeconds)
+                    if (!_corpseEquipCache.TryGetValue(cid, out var ce) || Time.realtimeSinceStartup - ce.BuiltAt >= CorpseEquipRefreshSeconds)
                     {
                         ce = new CorpseEquip
                         {
@@ -120,6 +129,7 @@ namespace BreakoutOutlines.Drawer
                         };
                         _corpseEquipCache[cid] = ce;
                     }
+
                     var ids = ce.Ids;
                     for (int i = 0; i < ids.Length; i++) _equippedItemIds.Add(ids[i]);
                 }
@@ -144,8 +154,7 @@ namespace BreakoutOutlines.Drawer
                     _lootItemsScanLimit = registryList.Count;
                 }
 
-                if (Plugin.DebugLogging.Value &&
-                    Time.realtimeSinceStartup - _lastLootDiagTime >= 10f)
+                if (Plugin.DebugLogging.Value && Time.realtimeSinceStartup - _lastLootDiagTime >= 10f)
                 {
                     _passDiag = true;
                     _lastLootDiagTime = Time.realtimeSinceStartup;
@@ -164,7 +173,7 @@ namespace BreakoutOutlines.Drawer
             _diagInRange = _diagOwned = _diagQueued = 0;
             _buildCursor = 0;
             _buildPhase = BuildPhase.Items;
-            
+
             // Log
             LogDrawPerformance("begin-pass", passStart);
         }
@@ -215,12 +224,11 @@ namespace BreakoutOutlines.Drawer
                         Plugin.LogSource?.LogInfo($"[BreakoutOutline] '{li.gameObject.name}' rejected by IsOwnedByAnyPlayer");
                     continue;
                 }
+
                 if (IsOnDeadBody(li.transform.position, _deadBodyPositions)) continue;
                 _diagQueued++;
                 LogQueuedDiag(_passDiag, li);
-                GatherTarget(li.gameObject, _passPlayerPos, _passRange,
-                             expandToPrefabRoot: false,
-                             isContainer: false, looseItem: item);
+                GatherTarget(li.gameObject, _passPlayerPos, _passRange, expandToPrefabRoot: false, isContainer: false, looseItem: item);
             }
 
             long sliceTicks = Stopwatch.GetTimestamp() - sliceStartTicks;
@@ -235,11 +243,10 @@ namespace BreakoutOutlines.Drawer
             if (_buildCursor >= _lootItemsScanLimit || _buildCursor >= _lootItemsSource.Count)
             {
                 if (_passDiag)
-                    Plugin.LogSource?.LogInfo(
-                        $"[BreakoutOutline] loose-item scan: LootItem={_lootItemsScanLimit}, " +
-                        $"inRange={_diagInRange}, ownedRejected={_diagOwned}, queued={_diagQueued}, " +
-                        $"scanCpuMs={_lootScanCpuTicks * 1000.0 / Stopwatch.Frequency:F2}, " +
-                        $"maxSliceMs={_lootScanMaxSliceTicks * 1000.0 / Stopwatch.Frequency:F2}");
+                    Plugin.LogSource?.LogInfo($"[BreakoutOutline] loose-item scan: LootItem={_lootItemsScanLimit}, "
+                                              + $"inRange={_diagInRange}, ownedRejected={_diagOwned}, queued={_diagQueued}, "
+                                              + $"scanCpuMs={_lootScanCpuTicks * 1000.0 / Stopwatch.Frequency:F2}, "
+                                              + $"maxSliceMs={_lootScanMaxSliceTicks * 1000.0 / Stopwatch.Frequency:F2}");
                 _buildCursor = 0;
                 _buildPhase = BuildPhase.Containers;
             }
@@ -262,21 +269,20 @@ namespace BreakoutOutlines.Drawer
                 {
                     continue;
                 }
-                
+
                 _activeThisTick.Add(c.gameObject.GetInstanceID());
 
                 if ((c.transform.position - _passPlayerPos).sqrMagnitude > _passPrefilterSqr)
                 {
                     continue;
                 }
-                
+
                 var cabinet = GetFilingCabinet(c);
                 if (cabinet != null)
                 {
                     if (_visitedCabinets.Add(cabinet) && TryGetNearestDrawer(cabinet, out var nearest))
                     {
-                        GatherTarget(cabinet.Root, _passPlayerPos, _passRange,
-                            expandToPrefabRoot: false, isContainer: true, worldPosOverride: nearest);
+                        GatherTarget(cabinet.Root, _passPlayerPos, _passRange, expandToPrefabRoot: false, isContainer: true, worldPosOverride: nearest);
                     }
 
                     continue;
@@ -287,9 +293,7 @@ namespace BreakoutOutlines.Drawer
                     continue;
                 }
 
-                GatherTarget(c.gameObject, _passPlayerPos, _passRange,
-                             expandToPrefabRoot: true,
-                             isContainer: true);
+                GatherTarget(c.gameObject, _passPlayerPos, _passRange, expandToPrefabRoot: true, isContainer: true);
             }
 
             _buildCursor = end;
@@ -323,7 +327,8 @@ namespace BreakoutOutlines.Drawer
         {
             _staleIds.Clear();
             foreach (var id in _rendererCache.Keys)
-                if (!_activeThisTick.Contains(id)) _staleIds.Add(id);
+                if (!_activeThisTick.Contains(id))
+                    _staleIds.Add(id);
             foreach (var id in _staleIds)
             {
                 if (_rendererCache.TryGetValue(id, out var rd)) ReleaseCorpseSmrs(rd);
@@ -332,12 +337,14 @@ namespace BreakoutOutlines.Drawer
 
             _staleIds.Clear();
             foreach (var id in _failRetryAt.Keys)
-                if (!_activeThisTick.Contains(id)) _staleIds.Add(id);
+                if (!_activeThisTick.Contains(id))
+                    _staleIds.Add(id);
             foreach (var id in _staleIds) _failRetryAt.Remove(id);
 
             _staleIds.Clear();
             foreach (var id in _corpseEquipCache.Keys)
-                if (!_activeThisTick.Contains(id)) _staleIds.Add(id);
+                if (!_activeThisTick.Contains(id))
+                    _staleIds.Add(id);
             foreach (var id in _staleIds) _corpseEquipCache.Remove(id);
         }
 
@@ -348,9 +355,9 @@ namespace BreakoutOutlines.Drawer
             _limitOpacityForNightVision = false;
             if (_searchController != null)
             {
-                _searchController.OnItemSearched -= OnItemSearched;
-                _searchController = null;
+                UnhookSearchController();
             }
+
             _searchedContainers.Clear();
             foreach (var kv in _rendererCache) ReleaseCorpseSmrs(kv.Value);
             _drawObjects.Clear();

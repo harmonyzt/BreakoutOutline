@@ -7,10 +7,8 @@ namespace BreakoutOutlines.Drawer
 {
     public partial class LootOutlineController
     {
-        private void GatherTarget(GameObject go, Vector3 playerPos, float range,
-                                  bool expandToPrefabRoot, bool isContainer,
-                                  bool bodyOnly = false,
-                                  Vector3? worldPosOverride = null, EFT.InventoryLogic.Item looseItem = null)
+        private void GatherTarget(GameObject go, Vector3 playerPos, float range, bool expandToPrefabRoot, bool isContainer, bool bodyOnly = false, Vector3? worldPosOverride = null,
+            EFT.InventoryLogic.Item looseItem = null)
         {
             int id = go.GetInstanceID();
             _activeThisTick.Add(id);
@@ -20,8 +18,7 @@ namespace BreakoutOutlines.Drawer
             if (distanceSqr > range * range) return;
             if (!_rendererCache.TryGetValue(id, out var cached))
             {
-                bool blocked = _failRetryAt.TryGetValue(id, out float retryAt)
-                            && Time.realtimeSinceStartup < retryAt;
+                bool blocked = _failRetryAt.TryGetValue(id, out float retryAt) && Time.realtimeSinceStartup < retryAt;
                 if (!_pendingCacheIds.Contains(id) && !blocked)
                 {
                     _pendingCacheIds.Add(id);
@@ -33,6 +30,7 @@ namespace BreakoutOutlines.Drawer
                         InstanceId = id,
                     });
                 }
+
                 return;
             }
 
@@ -58,10 +56,8 @@ namespace BreakoutOutlines.Drawer
                     }
 
                     Transform rendererTransform = renderer.transform;
-                    bool belongsToTarget = rendererTransform == targetTransform
-                                           || rendererTransform.IsChildOf(targetTransform);
-                    if (!belongsToTarget &&
-                        (renderer.bounds.ClosestPoint(playerPos) - playerPos).sqrMagnitude > rangeSqr)
+                    bool belongsToTarget = rendererTransform == targetTransform || rendererTransform.IsChildOf(targetTransform);
+                    if (!belongsToTarget && (renderer.bounds.ClosestPoint(playerPos) - playerPos).sqrMagnitude > rangeSqr)
                     {
                         excludedParentRenderer = true;
                         continue;
@@ -103,8 +99,6 @@ namespace BreakoutOutlines.Drawer
                 {
                     cached.LooseItem = looseItem;
                     cached.NativeQuestItem = looseItem.QuestItem;
-                    cached.QuestNeeded = false;
-                    cached.NextQuestCheck = 0f;
                 }
 
                 var wishlist = _gameWorld.MainPlayer.Profile?.WishlistManager;
@@ -122,7 +116,7 @@ namespace BreakoutOutlines.Drawer
             bool hasBounds = false;
 
             bool includeInactive = bodyOnly || !expandToPrefabRoot;
-            var selected = go.GetComponentsInChildren<Renderer>(includeInactive);
+            Renderer[] selected = go.GetComponentsInChildren<Renderer>(includeInactive);
 
             var lodGroups = go.GetComponentsInChildren<LODGroup>(includeInactive);
             if (!bodyOnly && lodGroups != null && lodGroups.Length > 0)
@@ -135,15 +129,23 @@ namespace BreakoutOutlines.Drawer
                     if (lods == null || lods.Length == 0) continue;
                     var lod0 = lods[0].renderers;
                     if (lod0 == null) continue;
-                    foreach (var r in lod0) if (r != null) lod0Set.Add(r);
+                    foreach (var r in lod0)
+                        if (r != null)
+                            lod0Set.Add(r);
                 }
+
                 if (lod0Set.Count > 0)
                 {
                     var filtered = new List<Renderer>(selected.Length);
                     foreach (var r in selected)
                     {
                         if (r == null) continue;
-                        if (lod0Set.Contains(r)) { filtered.Add(r); continue; }
+                        if (lod0Set.Contains(r))
+                        {
+                            filtered.Add(r);
+                            continue;
+                        }
+
                         bool ownedByAnyLod = false;
                         foreach (var lg in lodGroups)
                         {
@@ -155,12 +157,19 @@ namespace BreakoutOutlines.Drawer
                                 var rs = lods[i].renderers;
                                 if (rs == null) continue;
                                 for (int j = 0; j < rs.Length; j++)
-                                    if (ReferenceEquals(rs[j], r)) { ownedByAnyLod = true; break; }
+                                    if (ReferenceEquals(rs[j], r))
+                                    {
+                                        ownedByAnyLod = true;
+                                        break;
+                                    }
                             }
+
                             if (ownedByAnyLod) break;
                         }
+
                         if (!ownedByAnyLod) filtered.Add(r);
                     }
+
                     selected = filtered.ToArray();
                 }
             }
@@ -174,7 +183,7 @@ namespace BreakoutOutlines.Drawer
                 for (int w = 0; w < MaxWalkUpLevels && p != null; w++)
                 {
                     if (w > 0 && p.childCount > MaxParentChildren) break;
-                    var expanded = p.GetComponentsInChildren<Renderer>(false);
+                    Renderer[] expanded = p.GetComponentsInChildren<Renderer>(false);
                     if (expanded.Length <= selected.Length) break;
                     if (expanded.Length > RootExpansionRendererCap) break;
 
@@ -191,19 +200,22 @@ namespace BreakoutOutlines.Drawer
                 sb.AppendLine($"[BreakoutOutline][BODY DIAG #{_bodiesLogged}] '{go.name}' - {selected.Length} renderer(s):");
                 foreach (var r in selected)
                 {
-                    if (r == null) { sb.AppendLine("  • <null>"); continue; }
+                    if (r == null)
+                    {
+                        sb.AppendLine("  • <null>");
+                        continue;
+                    }
+
                     bool isSmr = r is SkinnedMeshRenderer;
                     var smrCast = r as SkinnedMeshRenderer;
                     string meshName = isSmr
                         ? (smrCast.sharedMesh != null ? smrCast.sharedMesh.name : "<null>")
                         : (r.GetComponent<MeshFilter>()?.sharedMesh != null ? r.GetComponent<MeshFilter>().sharedMesh.name : "<null>");
-                    string decision = !isSmr ? "SKIP (non-skinned)"
-                                    : smrCast.sharedMesh == null ? "SKIP (no mesh)"
-                                    : IsWornEquipment(r.transform) ? "SKIP (worn gear)"
-                                    : "KEEP";
-                    sb.AppendLine($"  • {RendererPath(r.transform)} | {(isSmr ? "SMR" : "Mesh")} " +
-                                  $"| en={r.enabled} act={r.gameObject.activeInHierarchy} | mesh={meshName} => {decision}");
+                    string decision = !isSmr ? "SKIP (non-skinned)" : smrCast.sharedMesh == null ? "SKIP (no mesh)" : IsWornEquipment(r.transform) ? "SKIP (worn gear)" : "KEEP";
+                    sb.AppendLine($"  • {RendererPath(r.transform)} | {(isSmr ? "SMR" : "Mesh")} "
+                                  + $"| en={r.enabled} act={r.gameObject.activeInHierarchy} | mesh={meshName} => {decision}");
                 }
+
                 Plugin.LogSource?.LogInfo(sb.ToString());
             }
 
@@ -219,8 +231,15 @@ namespace BreakoutOutlines.Drawer
                         if (IsWornEquipment(smr.transform)) continue;
                         smr.updateWhenOffscreen = true;
                     }
+
                     Bounds b = r.bounds;
-                    if (hasBounds) combined.Encapsulate(b); else { combined = b; hasBounds = true; }
+                    if (hasBounds) combined.Encapsulate(b);
+                    else
+                    {
+                        combined = b;
+                        hasBounds = true;
+                    }
+
                     entries.Add(new MeshEntry(smr));
                 }
                 else
@@ -230,7 +249,13 @@ namespace BreakoutOutlines.Drawer
                     var mf = r.GetComponent<MeshFilter>();
                     if (mf == null || mf.sharedMesh == null) continue;
                     Bounds b = r.bounds;
-                    if (hasBounds) combined.Encapsulate(b); else { combined = b; hasBounds = true; }
+                    if (hasBounds) combined.Encapsulate(b);
+                    else
+                    {
+                        combined = b;
+                        hasBounds = true;
+                    }
+
                     entries.Add(new MeshEntry(mf.sharedMesh, r.transform, r.gameObject.layer, r));
                 }
             }
@@ -238,9 +263,7 @@ namespace BreakoutOutlines.Drawer
             if (entries.Count == 0)
                 return new RendererData(Array.Empty<MeshEntry>(), default);
 
-            return new RendererData(entries.ToArray(),
-                hasBounds ? combined : new Bounds(go.transform.position, Vector3.one),
-                bodyOnly, expandedToParent);
+            return new RendererData(entries.ToArray(), hasBounds ? combined : new Bounds(go.transform.position, Vector3.one), bodyOnly, expandedToParent);
         }
 
         private const string DrawerTemplateId = "578f87b7245977356274f2cd";
@@ -284,10 +307,10 @@ namespace BreakoutOutlines.Drawer
             for (int i = 0; i < 8 && t != null; i++, t = t.parent)
             {
                 if (t.name == null) continue;
-                if (t.name.StartsWith("item_equipment_", StringComparison.Ordinal) ||
-                    t.name.StartsWith("Slot_", StringComparison.Ordinal))
+                if (t.name.StartsWith("item_equipment_", StringComparison.Ordinal) || t.name.StartsWith("Slot_", StringComparison.Ordinal))
                     return true;
             }
+
             return false;
         }
     }

@@ -26,11 +26,8 @@ namespace BreakoutOutlines.Drawer
                 Vector3 bodyPos = p.Transform.position;
                 if ((bodyPos - _passPlayerPos).sqrMagnitude > _passPrefilterSqr) continue;
 
-                GatherTarget(p.gameObject, _passPlayerPos, _passRange,
-                             expandToPrefabRoot: false,
-                             isContainer: true,
-                             bodyOnly: !Plugin.DrawDeadBodiesFullBody.Value,
-                             worldPosOverride: bodyPos);
+                GatherTarget(p.gameObject, _passPlayerPos, _passRange, expandToPrefabRoot: false, isContainer: true, bodyOnly: !Plugin.DrawDeadBodiesFullBody.Value,
+                    worldPosOverride: bodyPos);
             }
 
             _buildCursor = end;

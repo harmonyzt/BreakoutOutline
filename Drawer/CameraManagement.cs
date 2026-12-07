@@ -13,9 +13,16 @@ namespace BreakoutOutlines.Drawer
             try
             {
                 var inst = CameraManager.Instance;
-                if (inst != null) _mainCam = inst.Camera;
+                
+                if (inst != null)
+                {
+                    _mainCam = inst.Camera;
+                }
             }
-            catch { }
+            catch
+            {
+                // Yes
+            }
 
             return _mainCam;
         }
@@ -45,9 +52,20 @@ namespace BreakoutOutlines.Drawer
 
         private void DetachCommandBuffer()
         {
-            if (_cmd == null || _attachedCam == null) { _attachedCam = null; return; }
-            try { _attachedCam.RemoveCommandBuffer(OutlineEvent, _cmd); }
-            catch { }
+            if (_cmd == null || _attachedCam == null)
+            {
+                _attachedCam = null;
+                return;
+            }
+
+            try
+            {
+                _attachedCam.RemoveCommandBuffer(OutlineEvent, _cmd);
+            }
+            catch
+            {
+            }
+
             _attachedCam = null;
             _recordedCameraWidth = -1;
             _recordedCameraHeight = -1;
@@ -63,13 +81,10 @@ namespace BreakoutOutlines.Drawer
             var cam = _attachedCam;
             if (cam == null) return false;
 
-            return cam.pixelWidth != _recordedCameraWidth
-                || cam.pixelHeight != _recordedCameraHeight
-                || Screen.width != _recordedScreenWidth
-                || Screen.height != _recordedScreenHeight
-                || (cam.targetTexture != null ? cam.targetTexture.GetInstanceID() : 0) != _recordedTargetTextureId
-                || (cam.targetTexture != null ? cam.targetTexture.width : 0) != _recordedTargetWidth
-                || (cam.targetTexture != null ? cam.targetTexture.height : 0) != _recordedTargetHeight;
+            return cam.pixelWidth != _recordedCameraWidth || cam.pixelHeight != _recordedCameraHeight || Screen.width != _recordedScreenWidth
+                   || Screen.height != _recordedScreenHeight || (cam.targetTexture != null ? cam.targetTexture.GetInstanceID() : 0) != _recordedTargetTextureId
+                   || (cam.targetTexture != null ? cam.targetTexture.width : 0) != _recordedTargetWidth
+                   || (cam.targetTexture != null ? cam.targetTexture.height : 0) != _recordedTargetHeight;
         }
 
         private void RecordRenderDimensions(Camera cam)
@@ -96,21 +111,17 @@ namespace BreakoutOutlines.Drawer
             try
             {
                 var depthTex = Shader.GetGlobalTexture("_CameraDepthTexture");
-                string depthDesc = depthTex != null
-                    ? $"{depthTex.name} {depthTex.width}x{depthTex.height}"
-                    : "NULL(at-Update; may still bind during render)";
+                string depthDesc = depthTex != null ? $"{depthTex.name} {depthTex.width}x{depthTex.height}" : "NULL(at-Update; may still bind during render)";
 
                 float itemOcc = _itemDrawMat != null ? _itemDrawMat.GetFloat("_DepthOcclude") : -1f;
                 int itemZ = _itemDrawMat != null ? _itemDrawMat.GetInt("_ZTest") : -1;
 
-                Plugin.LogSource?.LogInfo(
-                    "[BreakoutOutline][OCCLUSION DIAG] " +
-                    $"cam='{cam.name}' renderPath={cam.actualRenderingPath} " +
-                    $"hdr={cam.allowHDR} msaa={cam.allowMSAA} depthMode={cam.depthTextureMode} " +
-                    $"eftProvidesDepth={_eftProvidesDepth} " +
-                    $"event={OutlineEvent} | _CameraDepthTexture={depthDesc} | " +
-                    $"losCfg={Plugin.LineOfSightCheck.Value} itemDepthOcclude={itemOcc} itemZTest={itemZ} " +
-                    $"| maskEdge={_useMaskEdge} threePass={_useThreePass}");
+                Plugin.LogSource?.LogInfo("[BreakoutOutline][OCCLUSION DIAG] " + $"cam='{cam.name}' renderPath={cam.actualRenderingPath} "
+                                                                               + $"hdr={cam.allowHDR} msaa={cam.allowMSAA} depthMode={cam.depthTextureMode} "
+                                                                               + $"eftProvidesDepth={_eftProvidesDepth} "
+                                                                               + $"event={OutlineEvent} | _CameraDepthTexture={depthDesc} | "
+                                                                               + $"losCfg={Plugin.LineOfSightCheck.Value} itemDepthOcclude={itemOcc} itemZTest={itemZ} "
+                                                                               + $"| maskEdge={_useMaskEdge} threePass={_useThreePass}");
             }
             catch (Exception e)
             {

@@ -55,26 +55,26 @@ namespace BreakoutOutlines
             Enabled = Config.Bind("1. General", "Enabled", true, "Global outline toggle - switch all loot outlines on or off");
             GlobalOutlineToggle = Enabled;
 
-            ToggleOutlineKey = Config.Bind("1. General", "Toggle Outline Key", new KeyboardShortcut(KeyCode.F7),
-                "Keyboard shortcut for toggling all loot outlines");
+            ToggleOutlineKey = Config.Bind("1. General", "Toggle Outline Key", new KeyboardShortcut(KeyCode.F7), "Keyboard shortcut for toggling all loot outlines");
 
             DetectionRange = Config.Bind("1. General", "Outline Range", 10f,
-                new ConfigDescription("Max distance from player to show outlines (meters)",
-                    new AcceptableValueRange<float>(1f, 25f)));
+                new ConfigDescription("Max distance from player to show outlines (meters)", new AcceptableValueRange<float>(1f, 25f)));
 
             OutlineLooseItems = Config.Bind("1. General", "Outline Loose Items", true, "Highlight loose loot items lying on the ground");
 
             OutlineContainers = Config.Bind("1. General", "Outline Containers", true, "Highlight lootable containers (crates, bags, etc.)");
 
-            OutlinesProgressiveMode = Config.Bind("1. General", "Skill-Based Outlines", false, "Your radius for outlines will be tied to your Perception skill (with formula behind it).");
-            
+            OutlinesProgressiveMode = Config.Bind("1. General", "Skill-Based Outlines", false,
+                "Your radius for outlines will be tied to your Perception skill (with formula behind it).");
+
             OutlineEmptyContainers = Config.Bind("1. General", "Outline Empty Containers", false, "Should we outline empty containers too?");
 
             HideSearchedContainers = Config.Bind("1. General", "Hide Searched Containers", true, "Stop outlining containers after they have been searched");
 
             DrawDeadBodies = Config.Bind("1. General", "Draw Dead Bodies", false, "Highlight dead bodies");
 
-            DrawDeadBodiesFullBody = Config.Bind("1. General", "Draw Dead Bodies Fully", false, "When enabled, outline dead bodies including their equipment. When disabled, only outline the body itself without worn gear");
+            DrawDeadBodiesFullBody = Config.Bind("1. General", "Draw Dead Bodies Fully", false,
+                "When enabled, outline dead bodies including their equipment. When disabled, only outline the body itself without worn gear");
 
             // Visuals
             ItemOutlineColor = Config.Bind("2. Visuals", "Item Color", new Color(1f, 1f, 1f, 0.8f), "Loose item highlight color. Alpha controls only the outline.");
@@ -88,26 +88,25 @@ namespace BreakoutOutlines
             ContainerOutlineColor = Config.Bind("2. Visuals", "Container Color", new Color(1f, 1f, 1f, 0.8f), "Container highlight color. Alpha controls only the outline.");
 
             OutlineWidth = Config.Bind("2. Visuals", "Outline Thickness", 3f,
-                new ConfigDescription("Outline thickness in pixels (distance-independent)",
-                    new AcceptableValueRange<float>(1f, 20f)));
+                new ConfigDescription("Outline thickness in pixels (distance-independent)", new AcceptableValueRange<float>(1f, 20f)));
 
             InteriorTint = Config.Bind("2. Visuals", "Interior Tint", 0.10f,
-                new ConfigDescription("Steady fill opacity for loose items and containers, using their outline color.",
-                    new AcceptableValueRange<float>(0f, 1f)));
+                new ConfigDescription("Steady fill opacity for loose items and containers, using their outline color.", new AcceptableValueRange<float>(0f, 1f)));
 
             InteriorShimmer = Config.Bind("2. Visuals", "Interior Shimmer", 0.12f,
-                new ConfigDescription("Extra opacity at the crest of a slow moving highlight. Set to zero for a steady tint.",
-                    new AcceptableValueRange<float>(0f, 1f)));
+                new ConfigDescription("Extra opacity at the crest of a slow moving highlight. Set to zero for a steady tint.", new AcceptableValueRange<float>(0f, 1f)));
 
             BodyDepthBias = Config.Bind("2. Visuals", "Body Outline Depth Bias", 0.5f,
-                new ConfigDescription("Occlusion tolerance for dead-body outlines at contact surfaces (meters). Raise it if prone bodies still fragment - lower it if body outlines bleed through thin walls. Loose items and containers use a fixed tight bias",
+                new ConfigDescription(
+                    "Occlusion tolerance for dead-body outlines at contact surfaces (meters). Raise it if prone bodies still fragment - lower it if body outlines bleed through thin walls. Loose items and containers use a fixed tight bias",
                     new AcceptableValueRange<float>(0f, 2f)));
 
             // Performance
             LimitNightVisionOpacity = Config.Bind("3. Performance", "Limit Opacity With Night Vision", true,
                 "While night vision is active, cap outline alpha at 0.5 and halve interior tint and shimmer opacity.");
 
-            LineOfSightCheck = Config.Bind("3. Performance", "Line of Sight Check", true, "Enable to hide outlines for items, containers and bodies so outlines don't bleed through floors and walls. Turn OFF to see every outline through everything");
+            LineOfSightCheck = Config.Bind("3. Performance", "Line of Sight Check", true,
+                "Enable to hide outlines for items, containers and bodies so outlines don't bleed through floors and walls. Turn OFF to see every outline through everything");
 
             MaxOutlinedObjects = Config.Bind("3. Performance", "Max Outlined Objects", 25,
                 new ConfigDescription("Determines how many objects will be outlined at once - the nearest N (items, containers and bodies combined). 0 = unlimited.",
@@ -121,12 +120,8 @@ namespace BreakoutOutlines
             _harmony = new Harmony("com.harmonyzt.breakoutoutlines.lifecycle");
             _harmony.PatchAll(typeof(Plugin).Assembly);
 
-            bool anyPipeline = (MaskShader != null && EdgeShader != null)
-                            || (StencilShader != null && DrawShader != null && ClearShader != null)
-                            || OutlineShader != null;
-            LogSource.LogInfo(anyPipeline
-                ? "LootOutline loaded - using default shader outline pipeline."
-                : "LootOutline loaded - no usable shaders, stopping...");
+            bool anyPipeline = (MaskShader != null && EdgeShader != null) || (StencilShader != null && DrawShader != null && ClearShader != null) || OutlineShader != null;
+            LogSource.LogInfo(anyPipeline ? "LootOutline loaded - using default shader outline pipeline." : "LootOutline loaded - no usable shaders, stopping...");
         }
 
         public static bool IsNightVisionActive(Player player)
@@ -181,18 +176,15 @@ namespace BreakoutOutlines
 
             if (!maskEdgeReady && !threePassReady && OutlineShader == null)
             {
-                LogSource.LogError(
-                    "BreakoutOutline: no usable shaders in bundle. " +
-                    "Either the bundle was built with a different Unity version than EFT uses, " +
-                    "or shader asset names changed. Rebuild the bundle.");
+                LogSource.LogError("BreakoutOutline: no usable shaders in bundle. " + "Either the bundle was built with a different Unity version than EFT uses, "
+                                                                                    + "or shader asset names changed. Rebuild the bundle.");
                 bundle.Unload(false);
                 return;
             }
 
-            LogSource.LogInfo(
-                maskEdgeReady ? "BreakoutOutline: Tier-2 mask+edge shader pipeline loaded (single fullscreen outline pass)."
-              : threePassReady ? "BreakoutOutline: three-pass shader pipeline loaded (stencil/draw/clear)."
-                               : "BreakoutOutline: only legacy combined OutlineShader available - falling back.");
+            LogSource.LogInfo(maskEdgeReady ? "BreakoutOutline: Tier-2 mask+edge shader pipeline loaded (single fullscreen outline pass)." :
+                threePassReady ? "BreakoutOutline: three-pass shader pipeline loaded (stencil/draw/clear)." :
+                "BreakoutOutline: only legacy combined OutlineShader available - falling back.");
 
             bundle.Unload(false);
         }

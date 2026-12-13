@@ -14,9 +14,7 @@ namespace BreakoutOutlines.Drawer
 
             // Convert outline width from screen pixels to NDC units
             float widthPx = Plugin.OutlineWidth.Value;
-            float widthNdc = (Screen.height > 0)
-                ? widthPx * 2f / Screen.height
-                : widthPx * 0.003f;
+            float widthNdc = (Screen.height > 0) ? widthPx * 2f / Screen.height : widthPx * 0.003f;
 
             Color itemColor = GetOutlineColor(false);
             Color contColor = GetOutlineColor(true);
@@ -49,8 +47,7 @@ namespace BreakoutOutlines.Drawer
                 }
 
                 var stencilMat = d.IsContainer ? _contStencilMat : _itemStencilMat;
-                var drawMat = d.IsBody ? _bodyDrawMat
-                                          : (d.IsContainer ? _contDrawMat : _itemDrawMat);
+                var drawMat = d.IsBody ? _bodyDrawMat : (d.IsContainer ? _contDrawMat : _itemDrawMat);
                 var clearMat = d.IsContainer ? _contClearMat : _itemClearMat;
                 var color = HighlightColor(d, itemColor, contColor);
                 color.a *= d.Fade;
@@ -60,14 +57,12 @@ namespace BreakoutOutlines.Drawer
                 {
                     _matrixBuffer = new Matrix4x4[Mathf.Max(n, _matrixBuffer.Length * 2)];
                 }
-                
+
                 for (int i = 0; i < n; i++)
                 {
                     var e = d.Entries[i];
                     if (e.Smr != null) continue;
-                    _matrixBuffer[i] = e.Tx != null
-                        ? e.Tx.localToWorldMatrix * e.LocalOffset
-                        : e.FixedMatrix;
+                    _matrixBuffer[i] = e.Tx != null ? e.Tx.localToWorldMatrix * e.LocalOffset : e.FixedMatrix;
                 }
 
                 Vector3 centre = liveBounds.center;
@@ -81,34 +76,43 @@ namespace BreakoutOutlines.Drawer
                 for (int i = 0; i < n; i++)
                 {
                     var e = d.Entries[i];
-                    if (e.Mesh == null || !EntryAlive(e)) continue;
+                    if (e.Mesh == null || !EntryAlive(e) || !EntryBelongsToSource(e)) continue;
                     int sc = e.Mesh.subMeshCount;
                     for (int s = 0; s < sc; s++) _cmd.DrawMesh(e.Mesh, _matrixBuffer[i], stencilMat, s, 0);
                 }
+
                 // Draw pass
                 for (int i = 0; i < n; i++)
                 {
                     var e = d.Entries[i];
-                    if (e.Mesh == null || !EntryAlive(e)) continue;
+                    if (e.Mesh == null || !EntryAlive(e) || !EntryBelongsToSource(e)) continue;
                     int sc = e.Mesh.subMeshCount;
                     for (int s = 0; s < sc; s++) _cmd.DrawMesh(e.Mesh, _matrixBuffer[i], drawMat, s, 0, _mpb);
                 }
+
                 // Clear pass
                 for (int i = 0; i < n; i++)
                 {
                     var e = d.Entries[i];
-                    if (e.Mesh == null || !EntryAlive(e)) continue;
+                    if (e.Mesh == null || !EntryAlive(e) || !EntryBelongsToSource(e)) continue;
                     int sc = e.Mesh.subMeshCount;
                     for (int s = 0; s < sc; s++) _cmd.DrawMesh(e.Mesh, _matrixBuffer[i], clearMat, s, 0);
                 }
 
                 // Skinned (dead bodies)
                 bool anySmr = false;
-                for (int i = 0; i < n; i++) { if (d.Entries[i].Smr != null) { anySmr = true; break; } }
+                for (int i = 0; i < n; i++)
+                {
+                    if (d.Entries[i].Smr != null)
+                    {
+                        anySmr = true;
+                        break;
+                    }
+                }
+
                 if (anySmr)
                 {
-                    _cmd.SetGlobalVector(PROP_ObjectCenter,
-                        new Vector4(centre.x, centre.y, centre.z, liveBounds.extents.magnitude));
+                    _cmd.SetGlobalVector(PROP_ObjectCenter, new Vector4(centre.x, centre.y, centre.z, liveBounds.extents.magnitude));
                     _cmd.SetGlobalColor(PROP_OutlineColor, color);
                     _cmd.SetGlobalFloat(PROP_OutlineWidth, widthNdc);
 
@@ -118,28 +122,33 @@ namespace BreakoutOutlines.Drawer
                         if (e.Smr == null) continue;
                         var smr = e.Smr;
                         if (!smr.enabled || !smr.gameObject.activeInHierarchy) continue;
+                        if (!EntryBelongsToSource(e)) continue;
                         var mesh = smr.sharedMesh;
                         if (mesh == null) continue;
                         int subCount = mesh.subMeshCount;
                         for (int s = 0; s < subCount; s++) _cmd.DrawRenderer(smr, stencilMat, s);
                     }
+
                     for (int i = 0; i < n; i++)
                     {
                         var e = d.Entries[i];
                         if (e.Smr == null) continue;
                         var smr = e.Smr;
                         if (!smr.enabled || !smr.gameObject.activeInHierarchy) continue;
+                        if (!EntryBelongsToSource(e)) continue;
                         var mesh = smr.sharedMesh;
                         if (mesh == null) continue;
                         int subCount = mesh.subMeshCount;
                         for (int s = 0; s < subCount; s++) _cmd.DrawRenderer(smr, drawMat, s);
                     }
+
                     for (int i = 0; i < n; i++)
                     {
                         var e = d.Entries[i];
                         if (e.Smr == null) continue;
                         var smr = e.Smr;
                         if (!smr.enabled || !smr.gameObject.activeInHierarchy) continue;
+                        if (!EntryBelongsToSource(e)) continue;
                         var mesh = smr.sharedMesh;
                         if (mesh == null) continue;
                         int subCount = mesh.subMeshCount;

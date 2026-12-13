@@ -43,6 +43,7 @@ namespace BreakoutOutlines.Drawer
 
                 _visibleIdxScratch.Add(oi);
             }
+
             if (_visibleIdxScratch.Count == 0)
             {
                 InvalidateFrameCache();
@@ -50,12 +51,8 @@ namespace BreakoutOutlines.Drawer
             }
 
             // Allocate mask RT: RGB = colour, A = signed eye-depth
-            int w = cam.targetTexture != null
-                ? Mathf.Max(1, cam.targetTexture.width)
-                : Mathf.Max(1, cam.pixelWidth);
-            int h = cam.targetTexture != null
-                ? Mathf.Max(1, cam.targetTexture.height)
-                : Mathf.Max(1, cam.pixelHeight);
+            int w = cam.targetTexture != null ? Mathf.Max(1, cam.targetTexture.width) : Mathf.Max(1, cam.pixelWidth);
+            int h = cam.targetTexture != null ? Mathf.Max(1, cam.targetTexture.height) : Mathf.Max(1, cam.pixelHeight);
             _cmd.GetTemporaryRT(_maskRtId, w, h, 0, FilterMode.Point, RenderTextureFormat.ARGBHalf);
             _cmd.GetTemporaryRT(_fadeRtId, w, h, 0, FilterMode.Point, RenderTextureFormat.RGHalf);
             _cmd.SetRenderTarget(_maskRtId);
@@ -88,7 +85,7 @@ namespace BreakoutOutlines.Drawer
                 for (int i = 0; i < n; i++)
                 {
                     var e = d.Entries[i];
-                    if (e.Mesh == null || !EntryAlive(e)) continue;
+                    if (e.Mesh == null || !EntryAlive(e) || !EntryBelongsToSource(e)) continue;
                     int sc = e.Mesh.subMeshCount;
                     for (int s = 0; s < sc; s++)
                         _cmd.DrawMesh(e.Mesh, _matrixBuffer[i], _maskMat, s, 0, _mpb);
@@ -107,6 +104,7 @@ namespace BreakoutOutlines.Drawer
                     {
                         var smr = d.Entries[i].Smr;
                         if (smr == null || !smr.enabled || !smr.gameObject.activeInHierarchy) continue;
+                        if (!EntryBelongsToSource(d.Entries[i])) continue;
                         var mesh = smr.sharedMesh;
                         if (mesh == null) continue;
                         int subCount = mesh.subMeshCount;
@@ -165,7 +163,7 @@ namespace BreakoutOutlines.Drawer
                 for (int i = 0; i < n; i++)
                 {
                     var e = d.Entries[i];
-                    if (e.Mesh == null || !EntryAlive(e)) continue;
+                    if (e.Mesh == null || !EntryAlive(e) || !EntryBelongsToSource(e)) continue;
                     for (int s = 0; s < e.Mesh.subMeshCount; s++)
                         _cmd.DrawMesh(e.Mesh, _matrixBuffer[i], _maskMat, s, 0, _mpb);
                 }
@@ -182,6 +180,7 @@ namespace BreakoutOutlines.Drawer
                     var smr = d.Entries[i].Smr;
                     if (smr == null || !smr.enabled || !smr.gameObject.activeInHierarchy || smr.sharedMesh == null)
                         continue;
+                    if (!EntryBelongsToSource(d.Entries[i])) continue;
                     for (int s = 0; s < smr.sharedMesh.subMeshCount; s++)
                         _cmd.DrawRenderer(smr, _maskMat, s, 0);
                 }

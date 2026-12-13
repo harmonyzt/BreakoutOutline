@@ -149,7 +149,7 @@ namespace BreakoutOutlines.Drawer
         {
             public GameObject Go;
             public bool ExpandToPrefabRoot;
-            public bool BodyOnly;
+            public bool IsBody;
             public int InstanceId;
         }
 
@@ -210,8 +210,6 @@ namespace BreakoutOutlines.Drawer
 
         // Debug-log dedup sets
         private static readonly HashSet<string> _loggedItemFailures = new HashSet<string>();
-        private static int _bodiesLogged;
-        private const int BodyLogCap = 3;
         private static readonly HashSet<string> _loggedQueued = new HashSet<string>();
         private static readonly HashSet<string> _loggedOwnershipRejects = new HashSet<string>();
 
@@ -421,7 +419,6 @@ namespace BreakoutOutlines.Drawer
                 UnhookSearchController();
             }
 
-            foreach (var kv in _rendererCache) ReleaseCorpseSmrs(kv.Value);
             _rendererCache.Clear();
             _activeThisTick.Clear();
             _searchedContainers.Clear();

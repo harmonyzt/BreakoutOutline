@@ -7,7 +7,7 @@ namespace BreakoutOutlines.Drawer
 {
     public partial class LootOutlineController
     {
-        private void GatherTarget(GameObject go, Vector3 playerPos, float range, bool expandToPrefabRoot, bool isContainer, bool bodyOnly = false, Vector3? worldPosOverride = null,
+        private void GatherTarget(GameObject go, Vector3 playerPos, float range, bool expandToPrefabRoot, bool isContainer, bool isBody = false, Vector3? worldPosOverride = null,
             EFT.InventoryLogic.Item looseItem = null)
         {
             int id = go.GetInstanceID();
@@ -26,7 +26,7 @@ namespace BreakoutOutlines.Drawer
                     {
                         Go = go,
                         ExpandToPrefabRoot = expandToPrefabRoot,
-                        BodyOnly = bodyOnly,
+                        IsBody = isBody,
                         InstanceId = id,
                     });
                 }
@@ -92,8 +92,8 @@ namespace BreakoutOutlines.Drawer
             float distance = Mathf.Sqrt(distanceSqr);
             float fade = Mathf.Clamp01(1f - distance / Mathf.Max(range, 0.001f));
 
-            var target = new DrawObject(id, drawEntries, isContainer, drawBounds, fade, bodyOnly);
-            if (looseItem != null && !isContainer && !bodyOnly)
+            var target = new DrawObject(id, drawEntries, isContainer, drawBounds, fade, isBody);
+            if (looseItem != null && !isContainer && !isBody)
             {
                 if (!ReferenceEquals(cached.LooseItem, looseItem))
                 {
@@ -109,17 +109,17 @@ namespace BreakoutOutlines.Drawer
             _drawObjectsScratch.Add(target);
         }
 
-        private static RendererData CollectRenderers(GameObject go, bool expandToPrefabRoot, bool bodyOnly = false)
+        private static RendererData CollectRenderers(GameObject go, bool expandToPrefabRoot, bool isBody = false)
         {
             var entries = new List<MeshEntry>();
             Bounds combined = default;
             bool hasBounds = false;
 
-            bool includeInactive = bodyOnly || !expandToPrefabRoot;
+            bool includeInactive = !expandToPrefabRoot;
             Renderer[] selected = go.GetComponentsInChildren<Renderer>(includeInactive);
 
             var lodGroups = go.GetComponentsInChildren<LODGroup>(includeInactive);
-            if (!bodyOnly && lodGroups != null && lodGroups.Length > 0)
+            if (lodGroups != null && lodGroups.Length > 0)
             {
                 var lod0Set = new HashSet<Renderer>();
                 foreach (var lg in lodGroups)
@@ -176,7 +176,7 @@ namespace BreakoutOutlines.Drawer
 
             bool expandedToParent = false;
             Transform source = go.transform;
-            if (expandToPrefabRoot && !bodyOnly && go.activeInHierarchy && !HasOwnDrawerMesh(go, selected))
+            if (expandToPrefabRoot && go.activeInHierarchy && !HasOwnDrawerMesh(go, selected))
             {
                 const int MaxParentChildren = 12;
                 const int MaxWalkUpLevels = 2;
@@ -198,32 +198,6 @@ namespace BreakoutOutlines.Drawer
             // Remember renderers lived when cached
             Transform sourceRoot = source != null ? source.root : null;
 
-            if (bodyOnly && _bodiesLogged < BodyLogCap && Plugin.DebugLogging.Value)
-            {
-                _bodiesLogged++;
-                var sb = new System.Text.StringBuilder();
-                sb.AppendLine($"[BreakoutOutline][BODY DIAG #{_bodiesLogged}] '{go.name}' - {selected.Length} renderer(s):");
-                foreach (var r in selected)
-                {
-                    if (r == null)
-                    {
-                        sb.AppendLine("  • <null>");
-                        continue;
-                    }
-
-                    bool isSmr = r is SkinnedMeshRenderer;
-                    var smrCast = r as SkinnedMeshRenderer;
-                    string meshName = isSmr
-                        ? (smrCast.sharedMesh != null ? smrCast.sharedMesh.name : "<null>")
-                        : (r.GetComponent<MeshFilter>()?.sharedMesh != null ? r.GetComponent<MeshFilter>().sharedMesh.name : "<null>");
-                    string decision = !isSmr ? "SKIP (non-skinned)" : smrCast.sharedMesh == null ? "SKIP (no mesh)" : IsWornEquipment(r.transform) ? "SKIP (worn gear)" : "KEEP";
-                    sb.AppendLine($"  • {RendererPath(r.transform)} | {(isSmr ? "SMR" : "Mesh")} "
-                                  + $"| en={r.enabled} act={r.gameObject.activeInHierarchy} | mesh={meshName} => {decision}");
-                }
-
-                Plugin.LogSource?.LogInfo(sb.ToString());
-            }
-
             foreach (var r in selected)
             {
                 if (r == null) continue;
@@ -231,11 +205,6 @@ namespace BreakoutOutlines.Drawer
                 if (r is SkinnedMeshRenderer smr)
                 {
                     if (smr.sharedMesh == null) continue;
-                    if (bodyOnly)
-                    {
-                        if (IsWornEquipment(smr.transform)) continue;
-                        smr.updateWhenOffscreen = true;
-                    }
 
                     Bounds b = r.bounds;
                     if (hasBounds) combined.Encapsulate(b);
@@ -249,8 +218,6 @@ namespace BreakoutOutlines.Drawer
                 }
                 else
                 {
-                    if (bodyOnly) continue;
-
                     var mf = r.GetComponent<MeshFilter>();
                     if (mf == null || mf.sharedMesh == null) continue;
                     Bounds b = r.bounds;
@@ -268,7 +235,7 @@ namespace BreakoutOutlines.Drawer
             if (entries.Count == 0)
                 return new RendererData(Array.Empty<MeshEntry>(), default);
 
-            return new RendererData(entries.ToArray(), hasBounds ? combined : new Bounds(go.transform.position, Vector3.one), bodyOnly, expandedToParent);
+            return new RendererData(entries.ToArray(), hasBounds ? combined : new Bounds(go.transform.position, Vector3.one), isBody, expandedToParent);
         }
 
         private const string DrawerTemplateId = "578f87b7245977356274f2cd";
@@ -293,27 +260,6 @@ namespace BreakoutOutlines.Drawer
                 {
                     return true;
                 }
-            }
-
-            return false;
-        }
-
-        private static string RendererPath(Transform t)
-        {
-            if (t == null) return "<null>";
-            string self = t.name;
-            string parent = t.parent != null ? t.parent.name : "";
-            string grand = t.parent != null && t.parent.parent != null ? t.parent.parent.name : "";
-            return string.IsNullOrEmpty(grand) ? $"{parent}/{self}" : $"{grand}/{parent}/{self}";
-        }
-
-        private static bool IsWornEquipment(Transform t)
-        {
-            for (int i = 0; i < 8 && t != null; i++, t = t.parent)
-            {
-                if (t.name == null) continue;
-                if (t.name.StartsWith("item_equipment_", StringComparison.Ordinal) || t.name.StartsWith("Slot_", StringComparison.Ordinal))
-                    return true;
             }
 
             return false;

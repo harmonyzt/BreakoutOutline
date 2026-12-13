@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace BreakoutOutlines
 {
-    [BepInPlugin(PluginGuid, "Breakout Outlines", "1.3.0")]
+    [BepInPlugin(PluginGuid, "Breakout Outlines", "2.0.0")]
     public class Plugin : BasePlugin
     {
         private const string PluginGuid = "com.harmonyzt.breakoutoutlines";
@@ -30,7 +30,6 @@ namespace BreakoutOutlines
         public static ConfigEntry<bool> OutlineContainers;
         public static ConfigEntry<bool> OutlineEmptyContainers;
         public static ConfigEntry<bool> DrawDeadBodies;
-        public static ConfigEntry<bool> DrawDeadBodiesFullBody;
         public static ConfigEntry<bool> HideSearchedContainers;
         public static ConfigEntry<Color> ItemOutlineColor;
         public static ConfigEntry<Color> WishlistColor;
@@ -66,7 +65,7 @@ namespace BreakoutOutlines
             {
                 ClassInjector.RegisterTypeInIl2Cpp<Runner>();
             }
-            
+
             Runner = AddComponent<Runner>();
 
             // Custom MonoBehaviours must be registered with IL2CPP before they can be added to a GameObject.
@@ -94,9 +93,6 @@ namespace BreakoutOutlines
             HideSearchedContainers = Config.Bind("1. General", "Hide Searched Containers", true, "Stop outlining containers after they have been searched");
 
             DrawDeadBodies = Config.Bind("1. General", "Draw Dead Bodies", false, "Highlight dead bodies");
-
-            DrawDeadBodiesFullBody = Config.Bind("1. General", "Draw Dead Bodies Fully", false,
-                "When enabled, outline dead bodies including their equipment. When disabled, only outline the body itself without worn gear");
 
             // Visuals
             ItemOutlineColor = Config.Bind("2. Visuals", "Item Color", new Color(1f, 1f, 1f, 0.8f), "Loose item highlight color. Alpha controls only the outline.");

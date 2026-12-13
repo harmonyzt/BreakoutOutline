@@ -32,21 +32,6 @@ namespace BreakoutOutlines.Drawer
             _frameDataCached = false;
         }
 
-        // private static System.Collections.Generic.List<MeshEntry> RentEntryList()
-        // {
-        //     return _entryListPool.Count > 0
-        //         ? _entryListPool.Pop()
-        //         : new System.Collections.Generic.List<MeshEntry>();
-        // }
-        //
-        // private static void ReturnEntryList(System.Collections.Generic.List<MeshEntry> list)
-        // {
-        //     if (list == null) return;
-        //     list.Clear();
-        //     if (_entryListPool.Count < 8)
-        //         _entryListPool.Push(list);
-        // }
-
         // Batch SMR check
         private static bool HasSkinnedMeshRenderers(MeshEntry[] entries)
         {
@@ -101,12 +86,12 @@ namespace BreakoutOutlines.Drawer
                         continue;
 
                     float buildStart = Time.realtimeSinceStartup;
-                    var rd = CollectRenderers(req.Go, req.ExpandToPrefabRoot, req.BodyOnly);
+                    var rd = CollectRenderers(req.Go, req.ExpandToPrefabRoot, req.IsBody);
                     float buildMs = (Time.realtimeSinceStartup - buildStart) * 1000f;
                     if (Plugin.DebugLogging.Value)
                     {
                         Plugin.LogSource?.LogInfo($"[BreakoutOutline][PERF][CACHE ITEM] name='{req.Go.name}' " + $"ms={buildMs:F3} entries={rd.Entries.Length} "
-                                                                                                               + $"body={req.BodyOnly} expanded={req.ExpandToPrefabRoot}");
+                                                                                                               + $"body={req.IsBody} expanded={req.ExpandToPrefabRoot}");
                     }
 
                     if (rd.Entries.Length > 0)
@@ -119,8 +104,8 @@ namespace BreakoutOutlines.Drawer
                     else
                     {
                         failed++;
-                        _failRetryAt[req.InstanceId] = Time.realtimeSinceStartup + (req.BodyOnly ? BodyFailRetrySeconds : ItemFailRetrySeconds);
-                        if (Plugin.DebugLogging.Value && !req.BodyOnly && !req.ExpandToPrefabRoot && _loggedItemFailures.Add(req.Go.name))
+                        _failRetryAt[req.InstanceId] = Time.realtimeSinceStartup + (req.IsBody ? BodyFailRetrySeconds : ItemFailRetrySeconds);
+                        if (Plugin.DebugLogging.Value && !req.IsBody && !req.ExpandToPrefabRoot && _loggedItemFailures.Add(req.Go.name))
                         {
                             int totalChildren = req.Go.GetComponentsInChildren<Transform>(true).Length;
                             int activeRends = req.Go.GetComponentsInChildren<Renderer>(false).Length;
@@ -141,7 +126,7 @@ namespace BreakoutOutlines.Drawer
             }
         }
 
-        // Draw gate for STATIC entries: the cached renderer must actually be rendering.
+        // Draw gate for STATIC entries
         private static bool EntryAlive(in MeshEntry e)
         {
             var r = e.Rend;

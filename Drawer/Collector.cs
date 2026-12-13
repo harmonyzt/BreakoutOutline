@@ -139,7 +139,7 @@ namespace BreakoutOutlines.Drawer
             }
             catch
             {
-                
+                // yes
             }
 
             var go = li.gameObject;

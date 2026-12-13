@@ -13,7 +13,7 @@ namespace BreakoutOutlines.Drawer
             try
             {
                 var inst = CameraManager.Instance;
-                
+
                 if (inst != null)
                 {
                     _mainCam = inst.Camera;

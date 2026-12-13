@@ -26,25 +26,12 @@ namespace BreakoutOutlines.Drawer
                 Vector3 bodyPos = p.Transform.position;
                 if ((bodyPos - _passPlayerPos).sqrMagnitude > _passPrefilterSqr) continue;
 
-                GatherTarget(p.gameObject, _passPlayerPos, _passRange, expandToPrefabRoot: false, isContainer: true, bodyOnly: !Plugin.DrawDeadBodiesFullBody.Value,
-                    worldPosOverride: bodyPos);
+                GatherTarget(p.gameObject, _passPlayerPos, _passRange, expandToPrefabRoot: false, isContainer: true, isBody: true, worldPosOverride: bodyPos);
             }
 
             _buildCursor = end;
             if (_buildCursor >= _seenSnapshot.Count)
                 _buildPhase = BuildPhase.Finalize;
-        }
-
-        // Undo updateWhenOffscreen=true when a corpse cache entry is dropped
-        private static void ReleaseCorpseSmrs(in RendererData rd)
-        {
-            if (!rd.IsBody) return;
-            var entries = rd.Entries;
-            for (int i = 0; i < entries.Length; i++)
-            {
-                var smr = entries[i].Smr;
-                if (smr != null) smr.updateWhenOffscreen = false;
-            }
         }
     }
 }

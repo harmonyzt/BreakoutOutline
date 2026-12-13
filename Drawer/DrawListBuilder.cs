@@ -331,7 +331,6 @@ namespace BreakoutOutlines.Drawer
                     _staleIds.Add(id);
             foreach (var id in _staleIds)
             {
-                if (_rendererCache.TryGetValue(id, out var rd)) ReleaseCorpseSmrs(rd);
                 _rendererCache.Remove(id);
             }
 
@@ -359,7 +358,6 @@ namespace BreakoutOutlines.Drawer
             }
 
             _searchedContainers.Clear();
-            foreach (var kv in _rendererCache) ReleaseCorpseSmrs(kv.Value);
             _drawObjects.Clear();
             _drawObjectsScratch.Clear();
             _rendererCache.Clear();

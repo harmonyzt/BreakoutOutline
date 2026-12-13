@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace BreakoutOutlines
 {
-    [BepInPlugin("com.harmonyzt.breakoutoutlines", "Breakout Outlines", "1.3.0")]
+    [BepInPlugin("com.harmonyzt.breakoutoutlines", "Breakout Outlines", "1.3.1")]
     [BepInDependency(QuestCheckmarks.AqcId, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(QuestCheckmarks.LqcId, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin

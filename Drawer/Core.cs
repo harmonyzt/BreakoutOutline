@@ -92,6 +92,7 @@ namespace BreakoutOutlines.Drawer
                 SourceRoot = sourceRoot;
             }
 
+            // unused
             public MeshEntry(Mesh m, Transform t, Matrix4x4 off, int l, Renderer r = null, Transform source = null, Transform sourceRoot = null)
             {
                 Mesh = m;

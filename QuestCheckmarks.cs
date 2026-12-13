@@ -13,7 +13,10 @@ namespace BreakoutOutlines
     // Resolve this once per raid
     internal sealed class QuestCheckmarks
     {
-        private const string PluginId = "com.zgfuedkx.allquestscheckmarks";
+        internal const string AqcId = "com.zgfuedkx.allquestscheckmarks";
+        internal const string LqcId = "com.lightweightquestcheckmarks";
+
+        private readonly Func<Profile, Item, bool> _lqcCheck;
         private readonly MethodInfo _active, _future, _stash;
         private readonly FieldInfo _condition, _quests, _fir, _nonFir, _stashFir, _stashNonFir;
         private readonly ConfigEntry<bool> _onlyActive, _includeNonFir, _hideFulfilled, _markSquad;
@@ -27,20 +30,40 @@ namespace BreakoutOutlines
 
         public static QuestCheckmarks TryConnect()
         {
-            if (!Chainloader.PluginInfos.TryGetValue(PluginId, out var info) || info.Instance == null)
+            // LQC disables itself when AQC is installed
+            bool useAqc = Chainloader.PluginInfos.TryGetValue(AqcId, out var info);
+            if (!useAqc && !Chainloader.PluginInfos.TryGetValue(LqcId, out info))
+            {
+                return null;
+            }
+
+            if (info.Instance == null)
             {
                 return null;
             }
 
             try
             {
-                return new QuestCheckmarks(info.Instance.GetType().Assembly);
+                var plugin = info.Instance.GetType();
+                if (useAqc)
+                {
+                    return new QuestCheckmarks(plugin.Assembly);
+                }
+
+                var check = RequireMethod(plugin, "IsNeededForQuest", typeof(Profile), typeof(Item));
+                return new QuestCheckmarks((Func<Profile, Item, bool>)check.CreateDelegate(typeof(Func<Profile, Item, bool>)));
             }
             catch (Exception ex)
             {
-                Plugin.LogSource.LogWarning($"Optional AQC highlight integration unavailable: {ex.GetBaseException().Message}");
+                string provider = useAqc ? "AQC" : "LQC";
+                Plugin.LogSource.LogWarning($"Optional {provider} highlight integration unavailable: {ex.GetBaseException().Message}");
                 return null;
             }
+        }
+
+        private QuestCheckmarks(Func<Profile, Item, bool> lqcCheck)
+        {
+            _lqcCheck = lqcCheck;
         }
 
         private QuestCheckmarks(Assembly assembly)
@@ -69,21 +92,20 @@ namespace BreakoutOutlines
             _hideFulfilled = Setting("HideFulfilled");
             _markSquad = Setting("SquadQuests");
             _hasFika = (bool)RequireField(assembly.GetType("AllQuestsCheckmarks.Plugin", true), "isFikaInstalled").GetValue(null);
-            var squad = RequireMethod(Helper("SquadQuests"), "IsNeededForSquadMembers",
-                typeof(Item), typeof(List<string>).MakeByRefType());
+            var squad = RequireMethod(Helper("SquadQuests"), "IsNeededForSquadMembers", typeof(Item), typeof(List<string>).MakeByRefType());
             _squad = (SquadCheck)squad.CreateDelegate(typeof(SquadCheck));
         }
 
         private static MethodInfo RequireMethod(Type type, string name, params Type[] parameters)
         {
-            return type.GetMethod(name, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic,
-                null, parameters, null) ?? throw new MissingMethodException(type.FullName, name);
+            return type.GetMethod(name, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic, null, parameters, null)
+                   ?? throw new MissingMethodException(type.FullName, name);
         }
 
         private static FieldInfo RequireField(Type type, string name)
         {
             return type.GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance)
-                ?? throw new MissingFieldException(type.FullName, name);
+                   ?? throw new MissingFieldException(type.FullName, name);
         }
 
         private void RefreshActiveTemplates(Profile profile, float now)
@@ -121,6 +143,11 @@ namespace BreakoutOutlines
 
         public bool IsMarked(Profile profile, Item item, float now)
         {
+            if (_lqcCheck != null)
+            {
+                return _lqcCheck(profile, item);
+            }
+
             if (_hasFika && _markSquad.Value && _squad(item, out _))
             {
                 return true;
@@ -222,7 +249,8 @@ namespace BreakoutOutlines
         {
             if (!_loggedFailure)
             {
-                Plugin.LogSource.LogWarning($"AQC could not get loose loot: {ex.GetBaseException().Message}");
+                string provider = _lqcCheck == null ? "AQC" : "LQC";
+                Plugin.LogSource.LogWarning($"{provider} could not check loose loot: {ex.GetBaseException().Message}");
                 _loggedFailure = true;
             }
         }

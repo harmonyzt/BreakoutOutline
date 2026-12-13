@@ -9,6 +9,8 @@ using UnityEngine;
 namespace BreakoutOutlines
 {
     [BepInPlugin("com.harmonyzt.breakoutoutlines", "Breakout Outlines", "1.3.0")]
+    [BepInDependency(QuestCheckmarks.AqcId, BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency(QuestCheckmarks.LqcId, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
         public static ManualLogSource LogSource;
@@ -83,7 +85,7 @@ namespace BreakoutOutlines
                 "Tint for loose items on your personal wishlist. Uses the Item Color outline alpha.");
 
             QuestColor = Config.Bind("2. Visuals", "Quest Color", new Color(1f, 0.72f, 0.23f),
-                "Tint for loose quest items, including optional AllQuestsCheckmarks matches. Uses the Item Color outline alpha.");
+                "Tint for loose quest items, including matches from All Quests Checkmarks or Lightweight Quest Checkmarks. Uses the Item Color outline alpha.");
 
             ContainerOutlineColor = Config.Bind("2. Visuals", "Container Color", new Color(1f, 1f, 1f, 0.8f), "Container highlight color. Alpha controls only the outline.");
 

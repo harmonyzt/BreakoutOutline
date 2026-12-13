@@ -76,8 +76,10 @@ namespace BreakoutOutlines.Drawer
             public readonly int Layer;
             public readonly SkinnedMeshRenderer Smr;
             public readonly Renderer Rend;
+            public readonly Transform Source;
+            public readonly Transform SourceRoot;
 
-            public MeshEntry(Mesh m, Transform t, int l, Renderer r = null)
+            public MeshEntry(Mesh m, Transform t, int l, Renderer r = null, Transform source = null, Transform sourceRoot = null)
             {
                 Mesh = m;
                 Tx = t;
@@ -86,9 +88,11 @@ namespace BreakoutOutlines.Drawer
                 Layer = l;
                 Smr = null;
                 Rend = r;
+                Source = source;
+                SourceRoot = sourceRoot;
             }
 
-            public MeshEntry(Mesh m, Transform t, Matrix4x4 off, int l, Renderer r = null)
+            public MeshEntry(Mesh m, Transform t, Matrix4x4 off, int l, Renderer r = null, Transform source = null, Transform sourceRoot = null)
             {
                 Mesh = m;
                 Tx = t;
@@ -97,9 +101,11 @@ namespace BreakoutOutlines.Drawer
                 Layer = l;
                 Smr = null;
                 Rend = r;
+                Source = source;
+                SourceRoot = sourceRoot;
             }
 
-            public MeshEntry(SkinnedMeshRenderer s)
+            public MeshEntry(SkinnedMeshRenderer s, Transform source = null, Transform sourceRoot = null)
             {
                 Mesh = null;
                 Tx = null;
@@ -108,6 +114,8 @@ namespace BreakoutOutlines.Drawer
                 Layer = 0;
                 Smr = s;
                 Rend = null;
+                Source = source;
+                SourceRoot = sourceRoot;
             }
         }
 

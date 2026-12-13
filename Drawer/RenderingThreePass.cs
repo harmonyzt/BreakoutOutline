@@ -76,7 +76,7 @@ namespace BreakoutOutlines.Drawer
                 for (int i = 0; i < n; i++)
                 {
                     var e = d.Entries[i];
-                    if (e.Mesh == null || !EntryAlive(e)) continue;
+                    if (e.Mesh == null || !EntryAlive(e) || !EntryBelongsToSource(e)) continue;
                     int sc = e.Mesh.subMeshCount;
                     for (int s = 0; s < sc; s++) _cmd.DrawMesh(e.Mesh, _matrixBuffer[i], stencilMat, s, 0);
                 }
@@ -85,7 +85,7 @@ namespace BreakoutOutlines.Drawer
                 for (int i = 0; i < n; i++)
                 {
                     var e = d.Entries[i];
-                    if (e.Mesh == null || !EntryAlive(e)) continue;
+                    if (e.Mesh == null || !EntryAlive(e) || !EntryBelongsToSource(e)) continue;
                     int sc = e.Mesh.subMeshCount;
                     for (int s = 0; s < sc; s++) _cmd.DrawMesh(e.Mesh, _matrixBuffer[i], drawMat, s, 0, _mpb);
                 }
@@ -94,7 +94,7 @@ namespace BreakoutOutlines.Drawer
                 for (int i = 0; i < n; i++)
                 {
                     var e = d.Entries[i];
-                    if (e.Mesh == null || !EntryAlive(e)) continue;
+                    if (e.Mesh == null || !EntryAlive(e) || !EntryBelongsToSource(e)) continue;
                     int sc = e.Mesh.subMeshCount;
                     for (int s = 0; s < sc; s++) _cmd.DrawMesh(e.Mesh, _matrixBuffer[i], clearMat, s, 0);
                 }
@@ -122,6 +122,7 @@ namespace BreakoutOutlines.Drawer
                         if (e.Smr == null) continue;
                         var smr = e.Smr;
                         if (!smr.enabled || !smr.gameObject.activeInHierarchy) continue;
+                        if (!EntryBelongsToSource(e)) continue;
                         var mesh = smr.sharedMesh;
                         if (mesh == null) continue;
                         int subCount = mesh.subMeshCount;
@@ -134,6 +135,7 @@ namespace BreakoutOutlines.Drawer
                         if (e.Smr == null) continue;
                         var smr = e.Smr;
                         if (!smr.enabled || !smr.gameObject.activeInHierarchy) continue;
+                        if (!EntryBelongsToSource(e)) continue;
                         var mesh = smr.sharedMesh;
                         if (mesh == null) continue;
                         int subCount = mesh.subMeshCount;
@@ -146,6 +148,7 @@ namespace BreakoutOutlines.Drawer
                         if (e.Smr == null) continue;
                         var smr = e.Smr;
                         if (!smr.enabled || !smr.gameObject.activeInHierarchy) continue;
+                        if (!EntryBelongsToSource(e)) continue;
                         var mesh = smr.sharedMesh;
                         if (mesh == null) continue;
                         int subCount = mesh.subMeshCount;

@@ -175,6 +175,7 @@ namespace BreakoutOutlines.Drawer
             }
 
             bool expandedToParent = false;
+            Transform source = go.transform;
             if (expandToPrefabRoot && !bodyOnly && go.activeInHierarchy && !HasOwnDrawerMesh(go, selected))
             {
                 const int MaxParentChildren = 12;
@@ -189,9 +190,13 @@ namespace BreakoutOutlines.Drawer
 
                     expandedToParent = true;
                     selected = expanded;
+                    source = p;
                     p = p.parent;
                 }
             }
+
+            // Remember renderers lived when cached
+            Transform sourceRoot = source != null ? source.root : null;
 
             if (bodyOnly && _bodiesLogged < BodyLogCap && Plugin.DebugLogging.Value)
             {
@@ -240,7 +245,7 @@ namespace BreakoutOutlines.Drawer
                         hasBounds = true;
                     }
 
-                    entries.Add(new MeshEntry(smr));
+                    entries.Add(new MeshEntry(smr, source, sourceRoot));
                 }
                 else
                 {
@@ -256,7 +261,7 @@ namespace BreakoutOutlines.Drawer
                         hasBounds = true;
                     }
 
-                    entries.Add(new MeshEntry(mf.sharedMesh, r.transform, r.gameObject.layer, r));
+                    entries.Add(new MeshEntry(mf.sharedMesh, r.transform, r.gameObject.layer, r, source, sourceRoot));
                 }
             }
 

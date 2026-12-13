@@ -130,6 +130,18 @@ namespace BreakoutOutlines.Drawer
                 /* LootItem.Item can throw on some transient states */
             }
 
+            // Live owner check
+            try
+            {
+                var owner = item != null ? item.CurrentAddress?.GetOwnerOrNull() : null;
+                if (owner is Player.PlayerInventoryController)
+                    return true;
+            }
+            catch
+            {
+                
+            }
+
             var go = li.gameObject;
 
             // 2. Parent chain - catches items still parented under a player /

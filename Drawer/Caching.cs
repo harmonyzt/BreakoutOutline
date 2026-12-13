@@ -148,6 +148,24 @@ namespace BreakoutOutlines.Drawer
             return r == null || (r.enabled && r.gameObject.activeInHierarchy);
         }
 
+        // Draw gate for CACHED entries
+        private static bool EntryBelongsToSource(in MeshEntry e)
+        {
+            Renderer r = e.Smr != null ? (Renderer)e.Smr : e.Rend;
+            if (r == null) return true;
+
+            Transform source = e.Source;
+            if (source == null) return false;
+
+            Transform t = r.transform;
+            if (t != source && !t.IsChildOf(source)) return false;
+
+            Transform root = e.SourceRoot;
+            if (root != null && t.root != root) return false;
+
+            return true;
+        }
+
         // Current world-AABB from each entry's live renderer.
         private static bool ComputeLiveBounds(MeshEntry[] entries, out Bounds bounds)
         {
@@ -155,6 +173,7 @@ namespace BreakoutOutlines.Drawer
             bool seeded = false;
             foreach (var e in entries)
             {
+                if (!EntryBelongsToSource(e)) continue;
                 Renderer r = e.Smr != null ? (Renderer)e.Smr : e.Rend;
                 if (r == null) continue;
                 if (!r.enabled) continue;

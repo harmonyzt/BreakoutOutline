@@ -56,16 +56,6 @@ namespace BreakoutOutlines
 
         private Harmony _harmony;
 
-        // TODO: Remove this hack on next BE releases. Currently BepInXDX doesn't ship color convertors, so this is a HACK for me to test if colors actually work within config.
-        static Plugin()
-        {
-            TomlTypeConverter.AddConverter(typeof(Color), new TypeConverter
-            {
-                ConvertToString = (obj, _) => ColorUtility.ToHtmlStringRGBA((Color)obj),
-                ConvertToObject = (str, _) => !string.IsNullOrEmpty(str) && ColorUtility.TryParseHtmlString(str, out var color) ? color : Color.white
-            });
-        }
-
         public override void Load()
         {
             Instance = this;
@@ -73,7 +63,10 @@ namespace BreakoutOutlines
 
             // BasePlugin is no longer a MonoBehaviour in SPT 5.0, so Unity callbacks need a runner.
             if (!ClassInjector.IsTypeRegisteredInIl2Cpp<Runner>())
+            {
                 ClassInjector.RegisterTypeInIl2Cpp<Runner>();
+            }
+            
             Runner = AddComponent<Runner>();
 
             // Custom MonoBehaviours must be registered with IL2CPP before they can be added to a GameObject.

@@ -18,20 +18,36 @@ namespace BreakoutOutlines.Drawer
             for (int i = _buildCursor; i < end; i++)
             {
                 var p = _seenSnapshot[i];
-                if (p == null || ReferenceEquals(p, mainPlayer)) continue;
+                if (p == null || ReferenceEquals(p, mainPlayer))
+                {
+                    continue;
+                }
+
                 var hc = p.HealthController;
-                if (hc != null && hc.IsAlive) continue;
-                if (p.gameObject == null || p.Transform == null) continue;
+                if (hc != null && hc.IsAlive)
+                {
+                    continue;
+                }
+
+                if (p.gameObject == null || p.Transform == null)
+                {
+                    continue;
+                }
 
                 Vector3 bodyPos = p.Transform.position;
-                if ((bodyPos - _passPlayerPos).sqrMagnitude > _passPrefilterSqr) continue;
+                if ((bodyPos - _passPlayerPos).sqrMagnitude > _passPrefilterSqr)
+                {
+                    continue;
+                }
 
                 GatherTarget(p.gameObject, _passPlayerPos, _passRange, expandToPrefabRoot: false, isContainer: true, isBody: true, worldPosOverride: bodyPos);
             }
 
             _buildCursor = end;
             if (_buildCursor >= _seenSnapshot.Count)
+            {
                 _buildPhase = BuildPhase.Finalize;
+            }
         }
     }
 }

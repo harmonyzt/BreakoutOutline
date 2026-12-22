@@ -167,6 +167,8 @@ namespace BreakoutOutlines.Drawer
                 if (_containerCache.Length == 0)
                 {
                     _containerCache = FindObjectsOfType<LootableContainer>();
+                    if (Plugin.DebugLogging.Value)
+                        Plugin.LogSource?.LogInfo($"[BreakoutOutline][CONTAINER CACHE] built: count={_containerCache.Length} (active objects only)");
                 }
             }
 
@@ -290,6 +292,12 @@ namespace BreakoutOutlines.Drawer
 
                 if (!CanHighlightContainer(c))
                 {
+                    if (Plugin.DebugLogging.Value && Plugin.HideSearchedContainers.Value
+                        && ContainerHasBeenSearched(c) && _loggedSearchedSkips.Add(c.gameObject.GetInstanceID()))
+                    {
+                        Plugin.LogSource?.LogInfo($"[BreakoutOutline][CONTAINER SKIP] '{c.name}' id={c.gameObject.GetInstanceID()} skipped=searched");
+                    }
+
                     continue;
                 }
 
@@ -306,12 +314,34 @@ namespace BreakoutOutlines.Drawer
 
         private void FinalizePass()
         {
+            LogDuplicateRendererOwners();
+
             int maxOutlines = Plugin.MaxOutlinedObjects.Value;
             if (maxOutlines > 0 && _drawObjectsScratch.Count > maxOutlines)
             {
                 _drawSortOrigin = _passPlayerPos;
                 _drawObjectsScratch.Sort(_drawSortCmp);
-                _drawObjectsScratch.RemoveRange(maxOutlines, _drawObjectsScratch.Count - maxOutlines);
+
+                bool logTrim = Plugin.DebugLogging.Value && Time.realtimeSinceStartup - _lastTrimLogTime >= 1f;
+                string trimmedInfo = string.Empty;
+                if (logTrim)
+                {
+                    int show = Mathf.Min(5, _drawObjectsScratch.Count - maxOutlines);
+                    for (int t = 0; t < show; t++)
+                    {
+                        var d = _drawObjectsScratch[maxOutlines + t];
+                        trimmedInfo += $" {d.SourceId}(fade={d.Fade:F2})";
+                    }
+                }
+
+                int trimmedCount = _drawObjectsScratch.Count - maxOutlines;
+                _drawObjectsScratch.RemoveRange(maxOutlines, trimmedCount);
+
+                if (logTrim)
+                {
+                    _lastTrimLogTime = Time.realtimeSinceStartup;
+                    Plugin.LogSource?.LogInfo($"[BreakoutOutline][TRIM] max={maxOutlines} trimmed={trimmedCount} dropped:{trimmedInfo}");
+                }
             }
 
             _drawObjects.Clear();
@@ -321,6 +351,44 @@ namespace BreakoutOutlines.Drawer
 
             _drawListDirty = true;
             _buildPhase = BuildPhase.Idle;
+        }
+
+        // Debug-only: a renderer owned by two different draw objects means one target's
+        // silhouette is painted with another target's colour/fade (typically a container
+        // that expanded into a shared parent and captured its neighbours' meshes).
+        private void LogDuplicateRendererOwners()
+        {
+            if (!Plugin.DebugLogging.Value || Time.realtimeSinceStartup - _lastDuplicateLogTime < 1f)
+                return;
+
+            _lastDuplicateLogTime = Time.realtimeSinceStartup;
+            _rendererDrawOwner.Clear();
+
+            for (int di = 0; di < _drawObjectsScratch.Count; di++)
+            {
+                var d = _drawObjectsScratch[di];
+                for (int i = 0; i < d.Entries.Length; i++)
+                {
+                    var e = d.Entries[i];
+                    Renderer r = e.Smr != null ? (Renderer)e.Smr : e.Rend;
+                    if (r == null) continue;
+
+                    int rid = r.GetInstanceID();
+                    if (_rendererDrawOwner.TryGetValue(rid, out int other))
+                    {
+                        if (!_loggedDuplicateRenderers.Add(rid)) continue;
+
+                        var od = _drawObjectsScratch[other];
+                        Plugin.LogSource?.LogInfo($"[BreakoutOutline][DUPLICATE] renderer='{r.gameObject.name}' rid={rid} "
+                                                  + $"drawA sourceId={od.SourceId} container={od.IsContainer} body={od.IsBody} fade={od.Fade:F2} | "
+                                                  + $"drawB sourceId={d.SourceId} container={d.IsContainer} body={d.IsBody} fade={d.Fade:F2}");
+                    }
+                    else
+                    {
+                        _rendererDrawOwner[rid] = di;
+                    }
+                }
+            }
         }
 
         private void PruneStaleCaches()
@@ -377,6 +445,13 @@ namespace BreakoutOutlines.Drawer
             _lootItemsScanLimit = 0;
             _mainEquipIds = System.Array.Empty<string>();
             _mainEquipBuiltAt = -999f;
+            _lastLoggedFade.Clear();
+            _loggedForeignCapture.Clear();
+            _loggedSearchedSkips.Clear();
+            _loggedDuplicateRenderers.Clear();
+            _rendererDrawOwner.Clear();
+            _lastTrimLogTime = -999f;
+            _lastDuplicateLogTime = -999f;
             _buildPhase = BuildPhase.Idle;
             _buildCursor = 0;
         }

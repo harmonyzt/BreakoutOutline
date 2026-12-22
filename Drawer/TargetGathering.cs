@@ -92,6 +92,9 @@ namespace BreakoutOutlines.Drawer
             float distance = Mathf.Sqrt(distanceSqr);
             float fade = Mathf.Clamp01(1f - distance / Mathf.Max(range, 0.001f));
 
+            if (Plugin.DebugLogging.Value && isContainer && !isBody)
+                TraceContainerFade(id, go, worldPos, distance, fade, drawEntries, cached.ExpandedToParent);
+
             var target = new DrawObject(id, drawEntries, isContainer, drawBounds, fade, isBody);
             if (looseItem != null && !isContainer && !isBody)
             {
@@ -236,6 +239,57 @@ namespace BreakoutOutlines.Drawer
                 return new RendererData(Array.Empty<MeshEntry>(), default);
 
             return new RendererData(entries.ToArray(), hasBounds ? combined : new Bounds(go.transform.position, Vector3.one), isBody, expandedToParent);
+        }
+
+        // Debug-only: log a container's computed distance/fade, and flag when an
+        // expanded container draw captured renderers that belong to other containers.
+        private void TraceContainerFade(int id, GameObject go, Vector3 worldPos, float distance, float fade,
+                                       MeshEntry[] entries, bool expandedToParent)
+        {
+            LootableContainer targetContainer = go.GetComponent<LootableContainer>();
+
+            int foreignCount = 0;
+            string firstForeignName = null;
+            int firstForeignId = 0;
+            if (expandedToParent)
+            {
+                for (int i = 0; i < entries.Length; i++)
+                {
+                    Renderer renderer = entries[i].Smr != null ? (Renderer)entries[i].Smr : entries[i].Rend;
+                    if (renderer == null) continue;
+
+                    LootableContainer owner = renderer.transform.GetComponentInParent<LootableContainer>();
+                    if (owner == null) continue;
+
+                    bool belongsToTarget = targetContainer != null
+                        ? owner == targetContainer || owner.transform.IsChildOf(targetContainer.transform)
+                        : owner.transform.IsChildOf(go.transform);
+                    if (belongsToTarget) continue;
+
+                    foreignCount++;
+                    if (firstForeignName == null)
+                    {
+                        firstForeignName = owner.gameObject.name;
+                        firstForeignId = owner.gameObject.GetInstanceID();
+                    }
+                }
+            }
+
+            bool fadeChanged = !_lastLoggedFade.TryGetValue(id, out float previous)
+                               || Mathf.Abs(previous - fade) >= 0.08f;
+            bool newForeignCapture = foreignCount > 0 && _loggedForeignCapture.Add($"{id}:{firstForeignId}");
+            if (!fadeChanged && !newForeignCapture) return;
+
+            _lastLoggedFade[id] = fade;
+
+            string suspicious = distance > 3f && fade > 0.75f ? " SUSPICIOUS" : string.Empty;
+            string foreign = foreignCount > 0
+                ? $" foreign={foreignCount} firstForeign='{firstForeignName}' owner={firstForeignId}"
+                : string.Empty;
+
+            Plugin.LogSource?.LogInfo($"[BreakoutOutline][CONTAINER FADE] '{go.name}' id={id} " + $"pos=({worldPos.x:F1},{worldPos.y:F1},{worldPos.z:F1}) distance={distance:F2} "
+                                      + $"range={_passRange:F2} fade={fade:F2} entries={entries.Length} expanded={expandedToParent}"
+                                      + foreign + suspicious);
         }
 
         private const string DrawerTemplateId = "578f87b7245977356274f2cd";

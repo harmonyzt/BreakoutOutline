@@ -1,6 +1,7 @@
 using System;
 using EFT.Interactive;
 using EFT.InventoryLogic;
+using UnityEngine;
 
 namespace BreakoutOutlines.Drawer
 {
@@ -68,8 +69,18 @@ namespace BreakoutOutlines.Drawer
                 if (gameWorld == null)
                     return;
 
-                foreach (var container in _containerCache)
+                bool debug = Plugin.DebugLogging.Value;
+
+                if (debug)
                 {
+                    Plugin.LogSource?.LogInfo($"[BreakoutOutline][SEARCH] containerCache={_containerCache.Length}, "
+                                              + $"hideSearched={Plugin.HideSearchedContainers.Value}, searchedIds={_searchedContainers.Count}");
+                }
+
+                for (int ci = 0; ci < _containerCache.Length; ci++)
+                {
+                    var container = _containerCache[ci];
+
                     if (container == null)
                         continue;
 
@@ -78,27 +89,69 @@ namespace BreakoutOutlines.Drawer
                     if (root == null)
                         continue;
 
-                    if (!ReferenceEquals(root, item))
+                    // Reference match is the normal path; Id match covers cases where
+                    // the searched item instance is not the same object as RootItem.
+                    bool sameReference = ReferenceEquals(root, item);
+                    bool sameId = !sameReference && root.Id != null && item.Id != null
+                                  && string.Equals(root.Id.ToString(), item.Id.ToString(), StringComparison.Ordinal);
+
+                    if (!sameReference && !sameId)
                         continue;
 
                     int instanceId = container.gameObject.GetInstanceID();
+                    bool firstSearch = _searchedContainers.Add(instanceId);
 
-                    if (_searchedContainers.Add(instanceId))
+                    if (debug)
                     {
-                        if (Plugin.HideSearchedContainers.Value)
+                        Vector3 pos = container.transform.position;
+                        var mainPlayer = gameWorld.MainPlayer;
+                        float distance = mainPlayer != null && mainPlayer.Transform != null
+                            ? Vector3.Distance(mainPlayer.Transform.position, pos)
+                            : -1f;
+
+                        string drawer = _drawerCabinets.TryGetValue(container, out var cabinet) && cabinet != null
+                            ? $" cabinetRoot='{cabinet.Root.name}' id={cabinet.Root.GetInstanceID()}"
+                            : string.Empty;
+
+                        Plugin.LogSource?.LogInfo($"[BreakoutOutline][SEARCH] matched '{container.name}' id={instanceId} "
+                                                  + $"pos=({pos.x:F1},{pos.y:F1},{pos.z:F1}) playerDistance={distance:F2} "
+                                                  + $"match={(sameReference ? "reference" : "id")} firstSearch={firstSearch}"
+                                                  + $" active={container.gameObject.activeInHierarchy}{drawer}");
+                    }
+
+                    if (firstSearch && Plugin.HideSearchedContainers.Value)
+                    {
+                        int removed = RemoveSearchedContainerDraw(instanceId);
+
+                        if (debug)
                         {
-                            RemoveSearchedContainerDraw(instanceId);
-                            if (_drawerCabinets.TryGetValue(container, out var cabinet) && cabinet != null && cabinet.Root != null && !TryGetNearestDrawer(cabinet, out _))
+                            Plugin.LogSource?.LogInfo($"[BreakoutOutline][SEARCH] removed draws for id={instanceId}: {removed}");
+                        }
+
+                        if (_drawerCabinets.TryGetValue(container, out var cabinet) && cabinet != null && cabinet.Root != null
+                            && !TryGetNearestDrawer(cabinet, out _))
+                        {
+                            int rootId = cabinet.Root.GetInstanceID();
+                            int removedRoot = RemoveSearchedContainerDraw(rootId);
+
+                            if (debug)
                             {
-                                RemoveSearchedContainerDraw(cabinet.Root.GetInstanceID());
+                                Plugin.LogSource?.LogInfo($"[BreakoutOutline][SEARCH] removed cabinet-root draws for id={rootId}: {removedRoot}");
                             }
                         }
                     }
+                    else if (!firstSearch && debug)
+                    {
+                        Plugin.LogSource?.LogInfo($"[BreakoutOutline][SEARCH] id={instanceId} was already marked searched; no removal");
+                    }
+
+                    if (debug)
+                        LogDrawsStillCovering(container.transform, $"container '{container.name}'");
 
                     return;
                 }
 
-                Plugin.LogSource?.LogInfo("[BreakoutOutline] Searched item did not match a tracked container.");
+                Plugin.LogSource?.LogInfo($"[BreakoutOutline] Searched item did not match a tracked container. " + $"containerCache={_containerCache.Length}, searchedIds={_searchedContainers.Count}");
             }
             catch (Exception ex)
             {
@@ -117,17 +170,91 @@ namespace BreakoutOutlines.Drawer
         }
 
         // Remove drawn container after it was looted/or checked out
-        private void RemoveSearchedContainerDraw(int instanceId)
+        private int RemoveSearchedContainerDraw(int instanceId)
         {
+            int removed = 0;
+
             for (int i = _drawObjects.Count - 1; i >= 0; i--)
                 if (_drawObjects[i].SourceId == instanceId)
+                {
                     _drawObjects.RemoveAt(i);
+                    removed++;
+                }
 
             for (int i = _drawObjectsScratch.Count - 1; i >= 0; i--)
                 if (_drawObjectsScratch[i].SourceId == instanceId)
+                {
                     _drawObjectsScratch.RemoveAt(i);
+                    removed++;
+                }
 
-            _drawListDirty = true;
+            if (removed > 0)
+                _drawListDirty = true;
+
+            return removed;
+        }
+
+        // Debug-only: after a search removal, report any draw that still renders the
+        // searched container's mesh (that draw becomes the stuck outline).
+        private void LogDrawsStillCovering(Transform searchedRoot, string label)
+        {
+            if (searchedRoot == null)
+                return;
+
+            bool foundLive = false;
+            LogCoveringDraws(_drawObjects, searchedRoot, "live", ref foundLive);
+            LogCoveringDraws(_drawObjectsScratch, searchedRoot, "scratch", ref foundLive);
+
+            if (!foundLive)
+            {
+                Plugin.LogSource?.LogInfo($"[BreakoutOutline][SEARCH] no remaining draws reference {label} (id={searchedRoot.gameObject.GetInstanceID()})");
+            }
+        }
+
+        private void LogCoveringDraws(System.Collections.Generic.List<DrawObject> list, Transform searchedRoot, string listName, ref bool found)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                var d = list[i];
+                int hits = CountEntriesUnder(d.Entries, searchedRoot);
+                if (hits == 0)
+                    continue;
+
+                found = true;
+                Plugin.LogSource?.LogInfo($"[BreakoutOutline][SEARCH] {listName} draw still covers searched mesh: "
+                                          + $"sourceId={d.SourceId} source='{DrawSourceName(d)}' fade={d.Fade:F2} "
+                                          + $"hits={hits} container={d.IsContainer} body={d.IsBody}");
+            }
+        }
+
+        private static int CountEntriesUnder(MeshEntry[] entries, Transform root)
+        {
+            int count = 0;
+
+            for (int i = 0; i < entries.Length; i++)
+            {
+                Renderer renderer = entries[i].Smr != null ? (Renderer)entries[i].Smr : entries[i].Rend;
+                if (renderer == null)
+                    continue;
+
+                Transform t = renderer.transform;
+                if (t == root || t.IsChildOf(root))
+                    count++;
+            }
+
+            return count;
+        }
+
+        private static string DrawSourceName(in DrawObject d)
+        {
+            for (int i = 0; i < d.Entries.Length; i++)
+            {
+                Transform source = d.Entries[i].Source;
+                if (source != null)
+                    return source.gameObject.name;
+            }
+
+            return "<unknown>";
         }
     }
 }

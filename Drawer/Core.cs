@@ -213,6 +213,15 @@ namespace BreakoutOutlines.Drawer
         private static readonly HashSet<string> _loggedQueued = new HashSet<string>();
         private static readonly HashSet<string> _loggedOwnershipRejects = new HashSet<string>();
 
+        // Debug tracing of container fade / search removal (only used with Debug Logging on)
+        private readonly Dictionary<int, float> _lastLoggedFade = new Dictionary<int, float>();
+        private readonly HashSet<string> _loggedForeignCapture = new HashSet<string>();
+        private readonly HashSet<int> _loggedSearchedSkips = new HashSet<int>();
+        private readonly HashSet<int> _loggedDuplicateRenderers = new HashSet<int>();
+        private readonly Dictionary<int, int> _rendererDrawOwner = new Dictionary<int, int>();
+        private float _lastTrimLogTime = -999f;
+        private float _lastDuplicateLogTime = -999f;
+
         private bool _limitOpacityForNightVision;
         private MaterialPropertyBlock _mpb;
 
@@ -422,6 +431,13 @@ namespace BreakoutOutlines.Drawer
             _rendererCache.Clear();
             _activeThisTick.Clear();
             _searchedContainers.Clear();
+            _lastLoggedFade.Clear();
+            _loggedForeignCapture.Clear();
+            _loggedSearchedSkips.Clear();
+            _loggedDuplicateRenderers.Clear();
+            _rendererDrawOwner.Clear();
+            _lastTrimLogTime = -999f;
+            _lastDuplicateLogTime = -999f;
 
             if (_itemStencilMat != null) Destroy(_itemStencilMat);
             if (_itemDrawMat != null) Destroy(_itemDrawMat);

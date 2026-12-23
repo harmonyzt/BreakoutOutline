@@ -50,7 +50,7 @@ namespace BreakoutOutlines.Drawer
         private long _lootScanMaxSliceTicks;
 
         // Local-player equipped-ID cache
-        private string[] _mainEquipIds = Array.Empty<string>();
+        private readonly List<string> _mainEquipIds = new();
         private float _mainEquipBuiltAt = -999f;
         private const float MainEquipRefreshSeconds = 2f;
 
@@ -162,13 +162,12 @@ namespace BreakoutOutlines.Drawer
         // Per-corpse equipped-item-ID cache
         private struct CorpseEquip
         {
-            public string[] Ids;
+            public List<string> Ids;
             public float BuiltAt;
         }
 
         private readonly Dictionary<int, CorpseEquip> _corpseEquipCache = new Dictionary<int, CorpseEquip>();
         private const float CorpseEquipRefreshSeconds = 5f;
-        private readonly List<string> _equipScratch = new List<string>();
         private readonly List<MeshEntry> _expandedRendererScratch = new List<MeshEntry>();
         private Coroutine _cacheCoroutine;
         private bool _raidActive;

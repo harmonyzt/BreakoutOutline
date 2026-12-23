@@ -48,15 +48,15 @@ namespace BreakoutOutlines.Drawer
             _lastPassStartTime = Time.realtimeSinceStartup;
             _cacheBuiltSincePass = false;
 
-            _passPlayerPos = gameWorld.MainPlayer.Transform.position;
+            var mainPlayer = gameWorld.MainPlayer;
+            _passPlayerPos = mainPlayer.Transform.position;
 
-            // Progression or na?
             if (Plugin.OutlinesProgressiveMode.Value)
             {
                 // baseline 1 meter start
                 _passRange = 1f;
 
-                float perceptionSkill = gameWorld.MainPlayer.Skills.Perception.Level;
+                float perceptionSkill = mainPlayer.Skills.Perception.Level;
 
                 if (perceptionSkill > 5)
                 {
@@ -80,33 +80,52 @@ namespace BreakoutOutlines.Drawer
             _drawObjectsScratch.Clear();
             _visitedCabinets.Clear();
 
-            // Deep equipped-ID walk for local player
-            if (gameWorld.MainPlayer is MonoBehaviour mpMb)
-                _playerTransforms.Add(mpMb.transform);
-            if (Time.realtimeSinceStartup - _mainEquipBuiltAt >= MainEquipRefreshSeconds)
-            {
-                _mainEquipIds = CollectEquippedIds(gameWorld.MainPlayer);
-                _mainEquipBuiltAt = Time.realtimeSinceStartup;
-            }
+            // The scene root is also shared by loose loot. Track player transforms directly.
+            _playerTransforms.Add(mainPlayer.transform);
 
-            for (int mi = 0; mi < _mainEquipIds.Length; mi++)
-                _equippedItemIds.Add(_mainEquipIds[mi]);
+            // Only loose-item ownership checks need equipment IDs.
+            // Other outlines still need player transforms and corpse tracking.
+            bool outlineLooseItems = Plugin.OutlineLooseItems.Value;
+            if (outlineLooseItems)
+            {
+                if (Time.realtimeSinceStartup - _mainEquipBuiltAt >= MainEquipRefreshSeconds)
+                {
+                    _mainEquipIds.Clear();
+                    CollectEquippedIds(mainPlayer, _mainEquipIds);
+                    _mainEquipBuiltAt = Time.realtimeSinceStartup;
+                }
+
+                foreach (var id in _mainEquipIds) _equippedItemIds.Add(id);
+            }
+            else
+            {
+                // Rebuild ownership on the first pass after loose outlines are re-enabled.
+                _mainEquipIds.Clear();
+                _mainEquipBuiltAt = -999f;
+                _corpseEquipCache.Clear();
+            }
 
             var allPlayers = gameWorld.RegisteredPlayers;
             if (allPlayers != null)
-                foreach (var p in allPlayers)
+            {
+                int count = allPlayers.Count;
+                for (int i = 0; i < count; i++)
                 {
-                    if (ReferenceEquals(p, gameWorld.MainPlayer)) continue;
-                    AddPlayerToScratch(p);
-                    if (p is Player pl) _seenPlayers.Add(pl);
+                    var p = allPlayers[i];
+                    if (ReferenceEquals(p, mainPlayer)) continue;
+                    if (p is MonoBehaviour mb && mb != null) _playerTransforms.Add(mb.transform);
+                    if (p is not Player player || player == null) continue;
+                    if (outlineLooseItems) CollectEquippedIds(player, _equippedItemIds);
+                    _seenPlayers.Add(player);
                 }
+            }
 
             // Dead-body positions
             _deadBodyPositions.Clear();
             float corpseEquipRangeSqr = prefilter * prefilter;
             foreach (var dp in _seenPlayers)
             {
-                if (dp == null || ReferenceEquals(dp, gameWorld.MainPlayer)) continue;
+                if (dp == null || ReferenceEquals(dp, mainPlayer)) continue;
                 var hc = dp.HealthController;
                 if (hc != null && hc.IsAlive) continue;
                 if (dp.Transform == null) continue;
@@ -120,18 +139,18 @@ namespace BreakoutOutlines.Drawer
 
                     int cid = dp.gameObject.GetInstanceID();
                     _activeThisTick.Add(cid);
+                    if (!outlineLooseItems) continue;
+
                     if (!_corpseEquipCache.TryGetValue(cid, out var ce) || Time.realtimeSinceStartup - ce.BuiltAt >= CorpseEquipRefreshSeconds)
                     {
-                        ce = new CorpseEquip
-                        {
-                            Ids = CollectEquippedIds(dp),
-                            BuiltAt = Time.realtimeSinceStartup,
-                        };
+                        ce.Ids ??= new();
+                        ce.Ids.Clear();
+                        CollectEquippedIds(dp, ce.Ids);
+                        ce.BuiltAt = Time.realtimeSinceStartup;
                         _corpseEquipCache[cid] = ce;
                     }
 
-                    var ids = ce.Ids;
-                    for (int i = 0; i < ids.Length; i++) _equippedItemIds.Add(ids[i]);
+                    foreach (var id in ce.Ids) _equippedItemIds.Add(id);
                 }
             }
 
@@ -142,10 +161,10 @@ namespace BreakoutOutlines.Drawer
             _passDiag = false;
             _lootScanCpuTicks = 0;
             _lootScanMaxSliceTicks = 0;
-            if (Plugin.OutlineLooseItems.Value)
+            _lootItemsSource = null;
+            _lootItemsScanLimit = 0;
+            if (outlineLooseItems)
             {
-                _lootItemsSource = null;
-                _lootItemsScanLimit = 0;
                 var lootRegistry = gameWorld.LootItems;
                 var registryList = lootRegistry != null ? lootRegistry._iteration : null;
                 if (registryList != null && registryList.Count > 0)
@@ -219,7 +238,7 @@ namespace BreakoutOutlines.Drawer
 
                 _diagInRange++;
 
-                if (IsOwnedByAnyPlayer(li, _playerTransforms, _equippedItemIds, out var item))
+                if (IsOwnedByAnyPlayer(li, out var item))
                 {
                     _diagOwned++;
                     if (_passDiag && _loggedOwnershipRejects.Add(li.gameObject.name))
@@ -443,7 +462,9 @@ namespace BreakoutOutlines.Drawer
             _visitedCabinets.Clear();
             _lootItemsSource = null;
             _lootItemsScanLimit = 0;
-            _mainEquipIds = System.Array.Empty<string>();
+            _mainEquipIds.Clear();
+            _equippedItemIds.Clear();
+            _playerTransforms.Clear();
             _mainEquipBuiltAt = -999f;
             _lastLoggedFade.Clear();
             _loggedForeignCapture.Clear();

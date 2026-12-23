@@ -62,7 +62,8 @@ namespace BreakoutOutlines.Drawer
 
             try
             {
-                Plugin.LogSource?.LogInfo($"[BreakoutOutline] PLAYER SEARCHED: " + $"type={item.GetType().FullName}, " + $"id={item.Id}");
+                var searchedId = item.Id;
+                Plugin.LogSource?.LogInfo($"[BreakoutOutline] PLAYER SEARCHED: " + $"type={item.GetType().FullName}, " + $"id={searchedId}");
 
                 var gameWorld = _gameWorld;
 
@@ -92,8 +93,8 @@ namespace BreakoutOutlines.Drawer
                     // Reference match is the normal path; Id match covers cases where
                     // the searched item instance is not the same object as RootItem.
                     bool sameReference = ReferenceEquals(root, item);
-                    bool sameId = !sameReference && root.Id != null && item.Id != null
-                                  && string.Equals(root.Id.ToString(), item.Id.ToString(), StringComparison.Ordinal);
+                    bool sameId = !sameReference && searchedId != null
+                                  && string.Equals(root.Id, searchedId, StringComparison.Ordinal);
 
                     if (!sameReference && !sameId)
                         continue;

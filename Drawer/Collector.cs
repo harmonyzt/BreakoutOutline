@@ -9,74 +9,34 @@ namespace BreakoutOutlines.Drawer
 {
     public partial class LootOutlineController
     {
-        // Populates the pooled _playerTransforms / _equippedItemIds for one player.
-        // Typed as `object` to avoid referencing IPlayer directly (drags in the
-        // DissonanceVoip assembly); every IPlayer is a Player at runtime.
-        // Top-level equipment IDs only - the deep nested-mod walk is only needed
-        // for the local player and corpses, via the TTL-cached CollectEquippedIds.
-        private void AddPlayerToScratch(object obj)
+        private readonly Il2CppSystem.Collections.Generic.List<Item> _equipmentScratch = new();
+
+        // GetPlayerItemsNonAlloc already traverses nested equipment and attachments.
+        // Reuse the native list and read each ID once to avoid duplicate managed strings.
+        private void CollectEquippedIds(Player player, ICollection<string> ids)
         {
-            if (obj == null) return;
-            var mb = obj as MonoBehaviour;
-            if (mb != null)
-            {
-                // NOT transform.root - in EFT that's a scene-level parent shared
-                // with every LootItem, which would suppress all loose loot.
-                _playerTransforms.Add(mb.transform);
-            }
-
-            var p = obj as Player;
-            if (p == null) return;
-
             try
             {
-                var profile = p.Profile;
-                var inv = profile?.Inventory;
-                if (inv == null) return;
-                foreach (var top in inv.GetPlayerItems(EPlayerItems.Equipment))
+                var inventory = player.Profile?.Inventory;
+                if (inventory == null) return;
+
+                inventory.GetPlayerItemsNonAlloc(_equipmentScratch, EPlayerItems.Equipment);
+                int count = _equipmentScratch.Count;
+                for (int i = 0; i < count; i++)
                 {
-                    if (top != null && top.Id != null) _equippedItemIds.Add(top.Id);
+                    var id = _equipmentScratch[i]?.Id;
+                    if (id != null) ids.Add(id);
                 }
             }
             catch
             {
-                /* defensive - transient Profile/Inventory null during spawn/respawn */
+                // The player's inventory can disappear during spawn or teardown.
             }
-        }
-
-        // Deep-collects a player's equipped item IDs (top-level gear + every
-        // nested child) into a fresh array, so callers can cache the result.
-        private string[] CollectEquippedIds(Player p)
-        {
-            _equipScratch.Clear();
-            try
+            finally
             {
-                var inv = p?.Profile?.Inventory;
-                if (inv != null)
-                {
-                    foreach (var top in inv.GetPlayerItems(EPlayerItems.Equipment))
-                    {
-                        if (top == null) continue;
-                        if (top.Id != null) _equipScratch.Add(top.Id);
-                        try
-                        {
-                            foreach (var child in top.GetAllItems())
-                                if (child != null && child.Id != null)
-                                    _equipScratch.Add(child.Id);
-                        }
-                        catch
-                        {
-                            /* item type may not expose GetAllItems */
-                        }
-                    }
-                }
+                // EFT appends to the list. Never carry items over to another player.
+                _equipmentScratch.Clear();
             }
-            catch
-            {
-                /* transient Profile/Inventory null during spawn/respawn */
-            }
-
-            return _equipScratch.Count > 0 ? _equipScratch.ToArray() : Array.Empty<string>();
         }
 
         // True when a position is close enough to a dead body that the item
@@ -103,8 +63,9 @@ namespace BreakoutOutlines.Drawer
                 var it = li.Item;
                 if (it != null)
                 {
-                    id = it.Id ?? "null";
-                    has = it.Id != null && _equippedItemIds.Contains(it.Id);
+                    id = it.Id;
+                    has = id != null && _equippedItemIds.Contains(id);
+                    id ??= "null";
                 }
             }
             catch
@@ -115,14 +76,15 @@ namespace BreakoutOutlines.Drawer
             Plugin.LogSource?.LogInfo($"[BreakoutOutline] QUEUED '{n}' id={id} equippedHas={has} equippedCount={_equippedItemIds.Count}");
         }
 
-        private static bool IsOwnedByAnyPlayer(LootItem li, HashSet<Transform> playerTransforms, HashSet<string> equippedItemIds, out Item item)
+        private bool IsOwnedByAnyPlayer(LootItem li, out Item item)
         {
             item = null;
             // 1. Item-id match against every player's equipped inventory.
             try
             {
                 item = li.Item;
-                if (item != null && item.Id != null && equippedItemIds.Contains(item.Id))
+                var id = item?.Id;
+                if (id != null && _equippedItemIds.Contains(id))
                     return true;
             }
             catch
@@ -139,7 +101,7 @@ namespace BreakoutOutlines.Drawer
             }
             catch
             {
-                // yes
+                // Fall back to the transform hierarchy if ownership is unavailable.
             }
 
             var go = li.gameObject;
@@ -149,7 +111,7 @@ namespace BreakoutOutlines.Drawer
             var t = go.transform;
             while (t != null)
             {
-                if (playerTransforms.Contains(t)) return true;
+                if (_playerTransforms.Contains(t)) return true;
                 t = t.parent;
             }
 

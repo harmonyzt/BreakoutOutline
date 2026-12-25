@@ -187,9 +187,11 @@ namespace BreakoutOutlines.Drawer
             public bool IsBody;
             public Bounds Bounds;
             public float Fade;
+            public Vector3 Anchor; // Position the fade distance is measured to
 
-            public DrawObject(int sourceId, MeshEntry[] e, bool c, Bounds b, float fade, bool body = false)
+            public DrawObject(int sourceId, MeshEntry[] e, bool c, Bounds b, float fade, Vector3 anchor, bool body = false)
             {
+                Anchor = anchor;
                 SourceId = sourceId;
                 Entries = e;
                 IsContainer = c;
@@ -349,6 +351,9 @@ namespace BreakoutOutlines.Drawer
                 _drawListDirty |= RenderDimensionsChanged();
 
             // Rebuild the CB from the current draw list, throttled to ~30Hz
+            if (_drawListDirty || Time.realtimeSinceStartup - _lastRebuildTime >= RebuildMinInterval)
+                RefreshFades(gameWorld.MainPlayer.Transform.position);
+
             if (_useMaskEdge)
             {
                 float nowRb = Time.realtimeSinceStartup;
@@ -450,6 +455,22 @@ namespace BreakoutOutlines.Drawer
         }
 
         // Utility stuff
+        private static float ComputeFade(float distance, float range)
+        {
+            return Mathf.Clamp01(1f - distance / Mathf.Max(range, 0.001f));
+        }
+
+        // Passes only run a few times per second, so follow the player between them to avoid visible brightness steps
+        private void RefreshFades(Vector3 playerPos)
+        {
+            for (int i = 0; i < _drawObjects.Count; i++)
+            {
+                var d = _drawObjects[i];
+                d.Fade = ComputeFade(Vector3.Distance(playerPos, d.Anchor), _passRange);
+                _drawObjects[i] = d;
+            }
+        }
+
         private Color GetOutlineColor(bool isContainer)
         {
             Color color = isContainer ? Plugin.ContainerOutlineColor.Value : Plugin.ItemOutlineColor.Value;

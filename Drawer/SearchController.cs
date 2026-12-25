@@ -167,7 +167,24 @@ namespace BreakoutOutlines.Drawer
             if (_searchedContainers.Contains(instanceId))
                 return true;
 
-            return false;
+            // The event can be missed (outlines toggled off, late hook), so ask the game as well
+            if (_searchController == null)
+                return false;
+
+            try
+            {
+                var root = c.ItemOwner?.RootItem?.TryCast<SearchableItem>();
+                if (root == null || !_searchController.IsSearched(root))
+                    return false;
+            }
+            catch
+            {
+                // Inventory can be gone during teardown
+                return false;
+            }
+
+            _searchedContainers.Add(instanceId);
+            return true;
         }
 
         // Remove drawn container after it was looted/or checked out

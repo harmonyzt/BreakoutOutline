@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace BreakoutOutlines
 {
-    [BepInPlugin(PluginGuid, "Breakout Outlines", "2.0.0")]
+    [BepInPlugin(PluginGuid, "Breakout Outlines", "2.0.1")]
     public class Plugin : BasePlugin
     {
         private const string PluginGuid = "com.harmonyzt.breakoutoutlines";

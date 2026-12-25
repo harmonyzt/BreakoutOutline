@@ -335,12 +335,12 @@ namespace BreakoutOutlines.Drawer
         {
             LogDuplicateRendererOwners();
 
+            _drawSortOrigin = _passPlayerPos;
+            _drawObjectsScratch.Sort(_drawSortCmp);
+
             int maxOutlines = Plugin.MaxOutlinedObjects.Value;
             if (maxOutlines > 0 && _drawObjectsScratch.Count > maxOutlines)
             {
-                _drawSortOrigin = _passPlayerPos;
-                _drawObjectsScratch.Sort(_drawSortCmp);
-
                 bool logTrim = Plugin.DebugLogging.Value && Time.realtimeSinceStartup - _lastTrimLogTime >= 1f;
                 string trimmedInfo = string.Empty;
                 if (logTrim)
@@ -362,6 +362,9 @@ namespace BreakoutOutlines.Drawer
                     Plugin.LogSource?.LogInfo($"[BreakoutOutline][TRIM] max={maxOutlines} trimmed={trimmedCount} dropped:{trimmedInfo}");
                 }
             }
+
+            // The mask pass overwrites, so the last draw wins. Draw far to near so the nearest target owns shared pixels.
+            _drawObjectsScratch.Reverse();
 
             _drawObjects.Clear();
             _drawObjects.AddRange(_drawObjectsScratch);

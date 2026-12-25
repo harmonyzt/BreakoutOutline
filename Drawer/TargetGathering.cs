@@ -90,12 +90,12 @@ namespace BreakoutOutlines.Drawer
             }
 
             float distance = Mathf.Sqrt(distanceSqr);
-            float fade = Mathf.Clamp01(1f - distance / Mathf.Max(range, 0.001f));
+            float fade = ComputeFade(distance, range);
 
             if (Plugin.DebugLogging.Value && isContainer && !isBody)
                 TraceContainerFade(id, go, worldPos, distance, fade, drawEntries, cached.ExpandedToParent);
 
-            var target = new DrawObject(id, drawEntries, isContainer, drawBounds, fade, isBody);
+            var target = new DrawObject(id, drawEntries, isContainer, drawBounds, fade, worldPos, isBody);
             if (looseItem != null && !isContainer && !isBody)
             {
                 if (!ReferenceEquals(cached.LooseItem, looseItem))
@@ -177,6 +177,17 @@ namespace BreakoutOutlines.Drawer
                 }
             }
 
+            // Never draw meshes of containers nested below this one
+            LootableContainer self = expandToPrefabRoot ? go.GetComponent<LootableContainer>() : null;
+            if (self != null && go.GetComponentsInChildren<LootableContainer>(true).Length > 1)
+            {
+                var own = new List<Renderer>(selected.Length);
+                foreach (var r in selected)
+                    if (r != null && r.GetComponentInParent<LootableContainer>() == self)
+                        own.Add(r);
+                selected = own.ToArray();
+            }
+
             bool expandedToParent = false;
             Transform source = go.transform;
             if (expandToPrefabRoot && go.activeInHierarchy && !HasOwnDrawerMesh(go, selected))
@@ -190,6 +201,25 @@ namespace BreakoutOutlines.Drawer
                     Renderer[] expanded = p.GetComponentsInChildren<Renderer>(false);
                     if (expanded.Length <= selected.Length) break;
                     if (expanded.Length > RootExpansionRendererCap) break;
+
+                    // take only the meshes that are ours and stop climbing
+                    var containers = p.GetComponentsInChildren<LootableContainer>(true);
+                    if (self != null && HasForeignContainer(self, containers))
+                    {
+                        var owned = new List<Renderer>(selected);
+                        foreach (var r in expanded)
+                            if (r != null && !r.transform.IsChildOf(go.transform) && RendererBelongsTo(r, self, containers))
+                                owned.Add(r);
+
+                        if (owned.Count > selected.Length)
+                        {
+                            expandedToParent = true;
+                            selected = owned.ToArray();
+                            source = p;
+                        }
+
+                        break;
+                    }
 
                     expandedToParent = true;
                     selected = expanded;
@@ -241,8 +271,47 @@ namespace BreakoutOutlines.Drawer
             return new RendererData(entries.ToArray(), hasBounds ? combined : new Bounds(go.transform.position, Vector3.one), isBody, expandedToParent);
         }
 
-        // Debug-only: log a container's computed distance/fade, and flag when an
-        // expanded container draw captured renderers that belong to other containers.
+        private static bool HasForeignContainer(LootableContainer self, LootableContainer[] containers)
+        {
+            foreach (var c in containers)
+                if (c != null && c != self && !c.transform.IsChildOf(self.transform))
+                    return true;
+            return false;
+        }
+
+        // Gives every renderer under a shared parent exactly one owner
+        private static bool RendererBelongsTo(Renderer renderer, LootableContainer self, LootableContainer[] containers)
+        {
+            var owner = renderer.GetComponentInParent<LootableContainer>();
+            if (owner != null) return owner == self;
+
+            // Loose sibling mesh
+            Bounds bounds = renderer.bounds;
+            Vector3 selfPos = self.transform.position;
+            float selfGap = bounds.SqrDistance(selfPos);
+            if (selfGap > MaxSiblingMeshGapSqr) return false;
+
+            float selfCenter = (bounds.center - selfPos).sqrMagnitude;
+            int selfId = self.GetInstanceID();
+            foreach (var c in containers)
+            {
+                if (c == null || c == self) continue;
+
+                Vector3 pos = c.transform.position;
+                float gap = bounds.SqrDistance(pos);
+                if (gap > selfGap) continue;
+                if (gap < selfGap) return false;
+
+                float center = (bounds.center - pos).sqrMagnitude;
+                if (center < selfCenter || (center == selfCenter && c.GetInstanceID() < selfId)) return false;
+            }
+
+            return true;
+        }
+
+        private const float MaxSiblingMeshGapSqr = 0.75f * 0.75f;
+
+        // Debug
         private void TraceContainerFade(int id, GameObject go, Vector3 worldPos, float distance, float fade,
                                        MeshEntry[] entries, bool expandedToParent)
         {

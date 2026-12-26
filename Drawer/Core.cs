@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using EFT;
 using EFT.Interactive;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -275,7 +276,8 @@ namespace BreakoutOutlines.Drawer
         private const int RootExpansionRendererCap = 32;
         private const float MinItemSize = 0.05f;
 
-        private readonly Plane[] _frustumPlanes = new Plane[6];
+        // Both Unity calls must use the same native array. A managed array is copied on each call.
+        private readonly Il2CppStructArray<Plane> _frustumPlanes = new(6);
         private readonly List<int> _visibleIdxScratch = new List<int>();
 
         // Pooled scratch

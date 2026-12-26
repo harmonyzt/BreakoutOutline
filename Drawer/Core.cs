@@ -9,6 +9,8 @@ namespace BreakoutOutlines.Drawer
 {
     public partial class LootOutlineController : MonoBehaviour
     {
+        public LootOutlineController(IntPtr pointer) : base(pointer) { }
+
         // Shader materials
 
         // Three-pass fallback pipeline: stencil silhouette -> draw ring -> clear, per object

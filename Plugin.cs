@@ -6,8 +6,8 @@ using BepInEx.Unity.IL2CPP;
 using BepInEx.Unity.IL2CPP.Configuration;
 using BreakoutOutlines.Drawer;
 using EFT;
-using HarmonyLib;
 using Il2CppInterop.Runtime.Injection;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace BreakoutOutlines
@@ -53,7 +53,7 @@ namespace BreakoutOutlines
         public static Shader MaskShader;
         public static Shader EdgeShader;
 
-        private Harmony _harmony;
+        private PatchManager _patches;
 
         public override void Load()
         {
@@ -134,8 +134,8 @@ namespace BreakoutOutlines
 
             TryLoadShaderBundle();
 
-            _harmony = new Harmony("com.harmonyzt.breakoutoutlines.lifecycle");
-            _harmony.PatchAll(typeof(Plugin).Assembly);
+            _patches = new PatchManager(this, autoPatch: true);
+            _patches.EnablePatches();
 
             bool anyPipeline = (MaskShader != null && EdgeShader != null) || (StencilShader != null && DrawShader != null && ClearShader != null) || OutlineShader != null;
             LogSource.LogInfo(anyPipeline ? "LootOutline loaded - using default shader outline pipeline." : "LootOutline loaded - no usable shaders, stopping...");
@@ -235,7 +235,7 @@ namespace BreakoutOutlines
 
         public void OnDestroy()
         {
-            _harmony?.UnpatchSelf();
+            _patches?.DisablePatches();
         }
     }
 }

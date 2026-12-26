@@ -1,14 +1,17 @@
+using System.Reflection;
 using BreakoutOutlines.Drawer;
 using EFT;
-using HarmonyLib;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace BreakoutOutlines
 {
-    [HarmonyPatch(typeof(GameWorld), nameof(GameWorld.OnGameStarted))]
-    internal static class GameWorldStartedPatch
+    internal sealed class GameWorldStartedPatch : ModulePatch
     {
-        [HarmonyPostfix]
+        protected override MethodBase GetTargetMethod() =>
+            typeof(GameWorld).GetMethod(nameof(GameWorld.OnGameStarted), System.Type.EmptyTypes);
+
+        [PatchPostfix]
         private static void Postfix(GameWorld __instance)
         {
             if (__instance == null || __instance.MainPlayer == null)
@@ -19,10 +22,12 @@ namespace BreakoutOutlines
         }
     }
 
-    [HarmonyPatch(typeof(GameWorld), nameof(GameWorld.Dispose))]
-    internal static class GameWorldDisposePatch
+    internal sealed class GameWorldDisposePatch : ModulePatch
     {
-        [HarmonyPrefix]
+        protected override MethodBase GetTargetMethod() =>
+            typeof(GameWorld).GetMethod(nameof(GameWorld.Dispose), System.Type.EmptyTypes);
+
+        [PatchPrefix]
         private static void Prefix(GameWorld __instance)
         {
             if (__instance == null)

@@ -18,7 +18,7 @@ namespace BreakoutOutlines.Drawer
             for (int i = _buildCursor; i < end; i++)
             {
                 var p = _seenSnapshot[i];
-                if (p == null || ReferenceEquals(p, mainPlayer))
+                if (p == null || p == mainPlayer)
                 {
                     continue;
                 }
@@ -40,7 +40,7 @@ namespace BreakoutOutlines.Drawer
                     continue;
                 }
 
-                GatherTarget(p.gameObject, _passPlayerPos, _passRange, expandToPrefabRoot: false, isContainer: true, isBody: true, worldPosOverride: bodyPos);
+                GatherTarget(p.gameObject, bodyPos, expandToPrefabRoot: false, isContainer: true, isBody: true);
             }
 
             _buildCursor = end;

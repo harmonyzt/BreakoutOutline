@@ -112,9 +112,9 @@ namespace BreakoutOutlines.Drawer
                 for (int i = 0; i < count; i++)
                 {
                     var p = allPlayers[i];
-                    if (ReferenceEquals(p, mainPlayer)) continue;
-                    if (p is MonoBehaviour mb && mb != null) _playerTransforms.Add(mb.transform);
-                    if (p is not Player player || player == null) continue;
+                    if (p is not MonoBehaviour mb || mb == null || mb == mainPlayer) continue;
+                    _playerTransforms.Add(mb.transform);
+                    if (mb is not Player player) continue;
                     if (outlineLooseItems) CollectEquippedIds(player, _equippedItemIds);
                     _seenPlayers.Add(player);
                 }
@@ -125,7 +125,7 @@ namespace BreakoutOutlines.Drawer
             float corpseEquipRangeSqr = prefilter * prefilter;
             foreach (var dp in _seenPlayers)
             {
-                if (dp == null || ReferenceEquals(dp, mainPlayer)) continue;
+                if (dp == null || dp == mainPlayer) continue;
                 var hc = dp.HealthController;
                 if (hc != null && hc.IsAlive) continue;
                 if (dp.Transform == null) continue;
@@ -227,29 +227,31 @@ namespace BreakoutOutlines.Drawer
                     break;
 
                 var li = _lootItemsSource[i];
-                if (li == null || li.gameObject == null) continue;
+                if (li == null) continue;
+                var go = li.gameObject;
+                if (go == null) continue;
 
-                int instanceId = li.gameObject.GetInstanceID();
-                _activeThisTick.Add(instanceId);
-                if (!li.gameObject.activeInHierarchy) continue;
+                _activeThisTick.Add(go.GetInstanceID());
+                if (!go.activeInHierarchy) continue;
 
-                float dSqr = (li.transform.position - _passPlayerPos).sqrMagnitude;
-                if (dSqr > _passPrefilterSqr) continue;
+                var lootTransform = li.transform;
+                var position = lootTransform.position;
+                if ((position - _passPlayerPos).sqrMagnitude > _passPrefilterSqr) continue;
 
                 _diagInRange++;
 
-                if (IsOwnedByAnyPlayer(li, out var item))
+                if (IsOwnedByAnyPlayer(li, lootTransform, out var item))
                 {
                     _diagOwned++;
-                    if (_passDiag && _loggedOwnershipRejects.Add(li.gameObject.name))
-                        Plugin.LogSource?.LogInfo($"[BreakoutOutline] '{li.gameObject.name}' rejected by IsOwnedByAnyPlayer");
+                    if (_passDiag && _loggedOwnershipRejects.Add(go.name))
+                        Plugin.LogSource?.LogInfo($"[BreakoutOutline] '{go.name}' rejected by IsOwnedByAnyPlayer");
                     continue;
                 }
 
-                if (IsOnDeadBody(li.transform.position, _deadBodyPositions)) continue;
+                if (IsOnDeadBody(position, _deadBodyPositions)) continue;
                 _diagQueued++;
-                LogQueuedDiag(_passDiag, li);
-                GatherTarget(li.gameObject, _passPlayerPos, _passRange, expandToPrefabRoot: false, isContainer: false, looseItem: item);
+                LogQueuedDiag(_passDiag, go, item);
+                GatherTarget(go, position, expandToPrefabRoot: false, isContainer: false, looseItem: item);
             }
 
             long sliceTicks = Stopwatch.GetTimestamp() - sliceStartTicks;
@@ -286,24 +288,22 @@ namespace BreakoutOutlines.Drawer
             for (int i = _buildCursor; i < end; i++)
             {
                 var c = _containerCache[i];
-                if (c == null || c.gameObject == null)
-                {
-                    continue;
-                }
+                if (c == null) continue;
+                var go = c.gameObject;
+                if (go == null) continue;
 
-                _activeThisTick.Add(c.gameObject.GetInstanceID());
+                int instanceId = go.GetInstanceID();
+                _activeThisTick.Add(instanceId);
 
-                if ((c.transform.position - _passPlayerPos).sqrMagnitude > _passPrefilterSqr)
-                {
-                    continue;
-                }
+                var position = c.transform.position;
+                if ((position - _passPlayerPos).sqrMagnitude > _passPrefilterSqr) continue;
 
                 var cabinet = GetFilingCabinet(c);
                 if (cabinet != null)
                 {
                     if (_visitedCabinets.Add(cabinet) && TryGetNearestDrawer(cabinet, out var nearest))
                     {
-                        GatherTarget(cabinet.Root, _passPlayerPos, _passRange, expandToPrefabRoot: false, isContainer: true, worldPosOverride: nearest);
+                        GatherTarget(cabinet.Root, nearest, expandToPrefabRoot: false, isContainer: true);
                     }
 
                     continue;
@@ -312,15 +312,15 @@ namespace BreakoutOutlines.Drawer
                 if (!CanHighlightContainer(c))
                 {
                     if (Plugin.DebugLogging.Value && Plugin.HideSearchedContainers.Value
-                        && ContainerHasBeenSearched(c) && _loggedSearchedSkips.Add(c.gameObject.GetInstanceID()))
+                        && ContainerHasBeenSearched(c) && _loggedSearchedSkips.Add(instanceId))
                     {
-                        Plugin.LogSource?.LogInfo($"[BreakoutOutline][CONTAINER SKIP] '{c.name}' id={c.gameObject.GetInstanceID()} skipped=searched");
+                        Plugin.LogSource?.LogInfo($"[BreakoutOutline][CONTAINER SKIP] '{c.name}' id={instanceId} skipped=searched");
                     }
 
                     continue;
                 }
 
-                GatherTarget(c.gameObject, _passPlayerPos, _passRange, expandToPrefabRoot: true, isContainer: true);
+                GatherTarget(go, position, expandToPrefabRoot: true, isContainer: true);
             }
 
             _buildCursor = end;
@@ -467,6 +467,7 @@ namespace BreakoutOutlines.Drawer
             _lootItemsScanLimit = 0;
             _mainEquipIds.Clear();
             _equippedItemIds.Clear();
+            _itemIds.Clear();
             _playerTransforms.Clear();
             _mainEquipBuiltAt = -999f;
             _lastLoggedFade.Clear();

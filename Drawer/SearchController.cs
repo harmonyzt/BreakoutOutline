@@ -22,7 +22,7 @@ namespace BreakoutOutlines.Drawer
                 if (controller == null)
                     return;
 
-                if (ReferenceEquals(_searchController, controller))
+                if (SameNativeObject(_searchController, controller))
                     return;
 
                 UnhookSearchController();
@@ -62,8 +62,7 @@ namespace BreakoutOutlines.Drawer
 
             try
             {
-                var searchedId = item.Id;
-                Plugin.LogSource?.LogInfo($"[BreakoutOutline] PLAYER SEARCHED: " + $"type={item.GetType().FullName}, " + $"id={searchedId}");
+                var searchedId = GetItemId(item);
 
                 var gameWorld = _gameWorld;
 
@@ -90,11 +89,10 @@ namespace BreakoutOutlines.Drawer
                     if (root == null)
                         continue;
 
-                    // Reference match is the normal path; Id match covers cases where
-                    // the searched item instance is not the same object as RootItem.
-                    bool sameReference = ReferenceEquals(root, item);
+                    // Fall back to the ID when EFT supplies a different item instance.
+                    bool sameReference = SameNativeObject(root, item);
                     bool sameId = !sameReference && searchedId != null
-                                  && string.Equals(root.Id, searchedId, StringComparison.Ordinal);
+                                  && string.Equals(GetItemId(root), searchedId, StringComparison.Ordinal);
 
                     if (!sameReference && !sameId)
                         continue;

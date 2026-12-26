@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using EFT;
 using EFT.Interactive;
 using EFT.InventoryLogic;
+using Il2CppInterop.Runtime.InteropTypes;
 using UnityEngine;
 
 namespace BreakoutOutlines.Drawer
@@ -10,9 +12,17 @@ namespace BreakoutOutlines.Drawer
     public partial class LootOutlineController
     {
         private readonly Il2CppSystem.Collections.Generic.List<Item> _equipmentScratch = new();
+        private readonly ConditionalWeakTable<Item, string> _itemIds = new();
+
+        // Class and interface wrappers can point to the same native object.
+        private static bool SameNativeObject(IIl2CppObjectBase left, IIl2CppObjectBase right) =>
+            ReferenceEquals(left, right) || (left is not null && right is not null && left.Pointer == right.Pointer);
+
+        // Reading Id copies a native string. Cache it only for the lifetime of this item wrapper.
+        private string GetItemId(Item item) =>
+            item == null ? null : _itemIds.GetValue(item, static key => key.Id);
 
         // GetPlayerItemsNonAlloc already traverses nested equipment and attachments.
-        // Reuse the native list and read each ID once to avoid duplicate managed strings.
         private void CollectEquippedIds(Player player, ICollection<string> ids)
         {
             try
@@ -24,7 +34,7 @@ namespace BreakoutOutlines.Drawer
                 int count = _equipmentScratch.Count;
                 for (int i = 0; i < count; i++)
                 {
-                    var id = _equipmentScratch[i]?.Id;
+                    var id = GetItemId(_equipmentScratch[i]);
                     if (id != null) ids.Add(id);
                 }
             }
@@ -51,19 +61,18 @@ namespace BreakoutOutlines.Drawer
         }
 
         // Debug log: one line per unique item name that will be outlined.
-        private void LogQueuedDiag(bool diag, LootItem li)
+        private void LogQueuedDiag(bool diag, GameObject go, Item item)
         {
-            if (!diag || li == null || li.gameObject == null) return;
-            string n = li.gameObject.name;
+            if (!diag) return;
+            string n = go.name;
             if (!_loggedQueued.Add(n)) return;
             string id = "?";
             bool has = false;
             try
             {
-                var it = li.Item;
-                if (it != null)
+                if (item != null)
                 {
-                    id = it.Id;
+                    id = GetItemId(item);
                     has = id != null && _equippedItemIds.Contains(id);
                     id ??= "null";
                 }
@@ -76,14 +85,14 @@ namespace BreakoutOutlines.Drawer
             Plugin.LogSource?.LogInfo($"[BreakoutOutline] QUEUED '{n}' id={id} equippedHas={has} equippedCount={_equippedItemIds.Count}");
         }
 
-        private bool IsOwnedByAnyPlayer(LootItem li, out Item item)
+        private bool IsOwnedByAnyPlayer(LootItem li, Transform transform, out Item item)
         {
             item = null;
             // 1. Item-id match against every player's equipped inventory.
             try
             {
                 item = li.Item;
-                var id = item?.Id;
+                var id = GetItemId(item);
                 if (id != null && _equippedItemIds.Contains(id))
                     return true;
             }
@@ -104,11 +113,9 @@ namespace BreakoutOutlines.Drawer
                 // Fall back to the transform hierarchy if ownership is unavailable.
             }
 
-            var go = li.gameObject;
-
             // 2. Parent chain - catches items still parented under a player /
             //    dead-body skeleton, e.g. rigid attachments.
-            var t = go.transform;
+            var t = transform;
             while (t != null)
             {
                 if (_playerTransforms.Contains(t)) return true;
@@ -160,7 +167,7 @@ namespace BreakoutOutlines.Drawer
                 // always have at least one non-compound leaf.
                 foreach (var item in root.GetAllItems())
                 {
-                    if (ReferenceEquals(item, root)) continue;
+                    if (SameNativeObject(item, root)) continue;
                     if (IsCompoundItemType(item.GetType())) continue;
                     return true;
                 }

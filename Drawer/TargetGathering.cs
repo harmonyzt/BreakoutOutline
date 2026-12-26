@@ -7,21 +7,21 @@ namespace BreakoutOutlines.Drawer
 {
     public partial class LootOutlineController
     {
-        private void GatherTarget(GameObject go, Vector3 playerPos, float range, bool expandToPrefabRoot, bool isContainer, bool isBody = false, Vector3? worldPosOverride = null,
-            EFT.InventoryLogic.Item looseItem = null)
+        private void GatherTarget(GameObject go, Vector3 worldPos, bool expandToPrefabRoot, bool isContainer,
+            bool isBody = false, EFT.InventoryLogic.Item looseItem = null)
         {
             int id = go.GetInstanceID();
             _activeThisTick.Add(id);
 
-            Vector3 worldPos = worldPosOverride ?? go.transform.position;
+            var playerPos = _passPlayerPos;
+            float range = _passRange;
             float distanceSqr = (playerPos - worldPos).sqrMagnitude;
             if (distanceSqr > range * range) return;
             if (!_rendererCache.TryGetValue(id, out var cached))
             {
                 bool blocked = _failRetryAt.TryGetValue(id, out float retryAt) && Time.realtimeSinceStartup < retryAt;
-                if (!_pendingCacheIds.Contains(id) && !blocked)
+                if (!blocked && _pendingCacheIds.Add(id))
                 {
-                    _pendingCacheIds.Add(id);
                     _cacheQueue.Enqueue(new PendingCache
                     {
                         Go = go,
@@ -98,7 +98,7 @@ namespace BreakoutOutlines.Drawer
             var target = new DrawObject(id, drawEntries, isContainer, drawBounds, fade, worldPos, isBody);
             if (looseItem != null && !isContainer && !isBody)
             {
-                if (!ReferenceEquals(cached.LooseItem, looseItem))
+                if (!SameNativeObject(cached.LooseItem, looseItem))
                 {
                     cached.LooseItem = looseItem;
                     cached.NativeQuestItem = looseItem.QuestItem;
